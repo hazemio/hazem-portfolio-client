@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   FiSend,
+  FiPackage,
   FiCheck,
   FiX,
   FiPlus,
@@ -9,7 +10,7 @@ import {
   FiSearch,
   FiRefreshCw,
 } from 'react-icons/fi';
-import toast from 'react-hot-toast';
+import { toast } from 'react-hot-toast';
 import { clientProjectsApi, chatApi, deliveriesApi } from '../../api';
 import { ClientProject, ChatMessage, ProjectMilestone } from '../../types';
 
@@ -22,6 +23,38 @@ const STATUSES = [
   'CANCELLED',
 ];
 
+function extractProject(raw: any): ClientProject | null {
+  const candidate = raw?.data?.data ?? raw?.data?.project ?? raw?.data ?? raw?.project ?? raw;
+  if (!candidate || typeof candidate !== 'object') return null;
+
+  const id = candidate.id ?? candidate._id;
+  if (!id) return null;
+
+  return {
+    ...candidate,
+    id: String(id),
+    title: candidate.title ?? 'Untitled Project',
+    status: candidate.status ?? 'NEW_REQUEST',
+    currency: candidate.currency ?? 'USD',
+    agreedPrice: Number(candidate.agreedPrice ?? 0),
+    paidAmount: Number(candidate.paidAmount ?? 0),
+    milestones: Array.isArray(candidate.milestones) ? candidate.milestones : [],
+    conversation: candidate.conversation
+      ? {
+          ...candidate.conversation,
+          messages: Array.isArray(candidate.conversation.messages)
+            ? candidate.conversation.messages
+            : [],
+        }
+      : undefined,
+  };
+}
+
+function extractList<T>(raw: any): T[] {
+  const list = raw?.data?.data ?? raw?.data?.projects ?? raw?.data ?? raw;
+  return Array.isArray(list) ? list : [];
+}
+
 export default function AdminClientProjects() {
   const [projects, setProjects] = useState<ClientProject[]>([]);
   const [loading, setLoading] = useState(true);
@@ -32,6 +65,7 @@ export default function AdminClientProjects() {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [activeProject, setActiveProject] = useState<ClientProject | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
+  const [drawerError, setDrawerError] = useState<string | null>(null);
   const [drawerTab, setDrawerTab] = useState<'details' | 'milestones' | 'chat' | 'delivery'>('details');
 
   // Chat in admin drawer
@@ -63,8 +97,7 @@ export default function AdminClientProjects() {
         status: statusFilter || undefined,
         search: search.trim() || undefined,
       });
-      const list = Array.isArray(res.data) ? res.data : (res.data?.data ?? []);
-      setProjects(list);
+      setProjects(extractList<ClientProject>(res));
     } catch {
       toast.error('Failed to load client projects');
     } finally {
@@ -80,19 +113,29 @@ export default function AdminClientProjects() {
   const openProjectDrawer = async (id: string) => {
     setSelectedProjectId(id);
     setActiveProject(null);
+    setDrawerError(null);
     setMessages([]);
     setDrawerTab('details');
     setLoadingDetails(true);
 
     try {
       const res = await clientProjectsApi.getAdminOne(id);
-      const project: ClientProject = res.data?.data ?? res.data;
+      const project = extractProject(res);
+
+      if (!project) {
+        throw new Error('Project details payload is missing or invalid');
+      }
+
       setActiveProject(project);
-      setDeliveryFinalPrice(project?.agreedPrice ?? 0);
-      setMessages(project?.conversation?.messages ?? []);
+      setDeliveryFinalPrice(Number(project.agreedPrice ?? 0));
+      setMessages(project.conversation?.messages ?? []);
     } catch (err: any) {
-      setSelectedProjectId(null);
-      toast.error(err?.response?.data?.message || 'Failed to load project details');
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        'Failed to load project details';
+      setDrawerError(msg);
+      toast.error(msg);
     } finally {
       setLoadingDetails(false);
     }
@@ -101,6 +144,7 @@ export default function AdminClientProjects() {
   const closeProjectDrawer = () => {
     setSelectedProjectId(null);
     setActiveProject(null);
+    setDrawerError(null);
     setMessages([]);
   };
 
@@ -113,7 +157,7 @@ export default function AdminClientProjects() {
         const currentMessages = messagesRef.current;
         const lastMsg = currentMessages[currentMessages.length - 1];
         const res = await chatApi.getMessages(selectedProjectId, lastMsg?.createdAt);
-        const incoming: ChatMessage[] = Array.isArray(res.data) ? res.data : (res.data?.data ?? []);
+        const incoming = extractList<ChatMessage>(res);
 
         if (incoming.length > 0) {
           setMessages((prev) => {
@@ -175,8 +219,10 @@ export default function AdminClientProjects() {
         message: content,
         messageType: 'TEXT',
       });
-      const createdMsg: ChatMessage = res.data?.data ?? res.data;
-      setMessages((prev) => [...prev, createdMsg]);
+      const createdMsg: ChatMessage | undefined = res?.data?.data ?? res?.data;
+      if (createdMsg) {
+        setMessages((prev) => [...prev, createdMsg]);
+      }
     } catch {
       toast.error('Failed to send message');
       setChatInput(content);
@@ -196,11 +242,11 @@ export default function AdminClientProjects() {
         description: newMilestoneDesc.trim() || undefined,
         order: (activeProject?.milestones?.length || 0) + 1,
       });
-      const createdMilestone: ProjectMilestone = res.data?.data ?? res.data;
+      const createdMilestone: ProjectMilestone | undefined = res?.data?.data ?? res?.data;
       toast.success('Milestone added');
       setNewMilestoneTitle('');
       setNewMilestoneDesc('');
-      if (activeProject) {
+      if (activeProject && createdMilestone) {
         setActiveProject({
           ...activeProject,
           milestones: [...(activeProject.milestones || []), createdMilestone],
@@ -277,7 +323,10 @@ export default function AdminClientProjects() {
       setDeliveryRepoUrl('');
 
       const updated = await clientProjectsApi.getAdminOne(selectedProjectId);
-      setActiveProject(updated.data?.data ?? updated.data);
+      const updatedProject = extractProject(updated);
+      if (updatedProject) {
+        setActiveProject(updatedProject);
+      }
       fetchProjects();
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Failed to initiate delivery');
@@ -384,7 +433,7 @@ export default function AdminClientProjects() {
                         </div>
                         <span className="font-mono text-[10px] text-[var(--text-muted)]">
                           Ref #{p.id.slice(-6).toUpperCase()} &bull;{' '}
-                          {new Date(p.createdAt).toLocaleDateString()}
+                          {p.createdAt ? new Date(p.createdAt).toLocaleDateString() : ''}
                         </span>
                       </td>
 
@@ -484,7 +533,8 @@ export default function AdminClientProjects() {
                     )}
                   </div>
                   <h3 className="font-display font-bold text-lg text-[var(--text-primary)]">
-                    {activeProject?.title || 'Loading Project...'}
+                    {activeProject?.title ||
+                      (drawerError ? 'Error Loading Project' : 'Loading Project...')}
                   </h3>
                 </div>
                 <button
@@ -551,9 +601,22 @@ export default function AdminClientProjects() {
 
               {/* Drawer Body */}
               <div className="flex-1 p-6 overflow-y-auto space-y-6 text-xs">
-                {loadingDetails || !activeProject ? (
+                {loadingDetails ? (
                   <div className="py-12 text-center text-[var(--text-muted)]">
                     Loading workspace details...
+                  </div>
+                ) : drawerError || !activeProject ? (
+                  <div className="py-12 text-center space-y-3">
+                    <p className="text-rose-400 font-semibold">
+                      {drawerError || 'Project details unavailable'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openProjectDrawer(selectedProjectId)}
+                      className="btn-secondary py-1.5 px-3 text-xs"
+                    >
+                      Retry
+                    </button>
                   </div>
                 ) : (
                   <>
@@ -572,7 +635,7 @@ export default function AdminClientProjects() {
                               </label>
                               <input
                                 type="number"
-                                value={activeProject.agreedPrice}
+                                value={activeProject.agreedPrice ?? 0}
                                 onChange={(e) =>
                                   setActiveProject({
                                     ...activeProject,
@@ -594,7 +657,7 @@ export default function AdminClientProjects() {
                               </label>
                               <input
                                 type="number"
-                                value={activeProject.paidAmount}
+                                value={activeProject.paidAmount ?? 0}
                                 onChange={(e) =>
                                   setActiveProject({
                                     ...activeProject,
@@ -757,10 +820,12 @@ export default function AdminClientProjects() {
                               >
                                 <span className="text-[10px] text-[var(--text-muted)] px-1 mb-0.5">
                                   {msg.senderName} &bull;{' '}
-                                  {new Date(msg.createdAt).toLocaleTimeString([], {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })}
+                                  {msg.createdAt
+                                    ? new Date(msg.createdAt).toLocaleTimeString([], {
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                      })
+                                    : ''}
                                 </span>
                                 <div
                                   className={`max-w-md p-3 rounded-xl text-xs ${
@@ -869,7 +934,7 @@ export default function AdminClientProjects() {
                           </label>
                           <input
                             type="url"
-                            placeholder="https://..."
+                            placeholder="https://client-production-app.vercel.app"
                             value={deliveryLiveUrl}
                             onChange={(e) => setDeliveryLiveUrl(e.target.value)}
                             className="input-field w-full text-xs"
@@ -878,11 +943,11 @@ export default function AdminClientProjects() {
 
                         <div>
                           <label className="block text-[var(--text-muted)] mb-1">
-                            Repository URL (Optional)
+                            GitHub / Code Repository URL (Optional)
                           </label>
                           <input
                             type="url"
-                            placeholder="https://github.com/..."
+                            placeholder="https://github.com/client-org/repo"
                             value={deliveryRepoUrl}
                             onChange={(e) => setDeliveryRepoUrl(e.target.value)}
                             className="input-field w-full text-xs"
@@ -891,24 +956,29 @@ export default function AdminClientProjects() {
 
                         <div>
                           <label className="block text-[var(--text-muted)] mb-1">
-                            Delivery Notes & Release Summary *
+                            Delivery Notes, Release Summary & Instructions *
                           </label>
                           <textarea
                             rows={4}
                             required
-                            placeholder="Summarize deliverables, credentials handoff instructions, or deployment details..."
+                            placeholder="Summarize the completed deliverables, credentials, or instructions for the client..."
                             value={deliveryMessage}
                             onChange={(e) => setDeliveryMessage(e.target.value)}
-                            className="input-field w-full text-xs"
+                            className="input-field w-full text-xs resize-none"
                           />
                         </div>
 
                         <button
                           type="submit"
                           disabled={submittingDelivery}
-                          className="btn-primary py-2 px-4 text-xs"
+                          className="btn-primary w-full py-2.5 flex items-center justify-center gap-2 shadow-brand"
                         >
-                          {submittingDelivery ? 'Initiating Delivery...' : 'Initiate Delivery'}
+                          {submittingDelivery ? (
+                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          ) : (
+                            <FiPackage size={15} />
+                          )}
+                          <span>Dispatch Official Delivery & Notify Client</span>
                         </button>
                       </form>
                     )}
