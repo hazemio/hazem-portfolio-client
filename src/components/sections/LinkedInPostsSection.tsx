@@ -1,10 +1,12 @@
 import { FaLinkedin } from 'react-icons/fa';
+import { useTranslation } from 'react-i18next';
 import { useScrollReveal, useApi } from '../../hooks';
 import { linkedinApi, profileApi } from '../../api';
 import { LinkedInPost, Profile } from '../../types';
 import LinkedInPostCard from '../cards/LinkedInPostCard';
 
 export default function LinkedInPostsSection() {
+  const { t } = useTranslation();
   const sectionRef = useScrollReveal();
   const { data: posts, loading } = useApi<LinkedInPost[]>(() => linkedinApi.getPosts());
   const { data: profile } = useApi<Profile>(() => profileApi.get());
@@ -30,11 +32,12 @@ export default function LinkedInPostsSection() {
           <span className="font-mono text-sm text-brand-500 flex items-center justify-center gap-2 mb-3">
             <span className="w-6 h-px bg-brand-500" />
             <FaLinkedin size={14} className="text-[#0a66c2]" />
-            Social & Insights
+            {t('linkedin.tagline', 'Social & Insights')}
             <span className="w-6 h-px bg-brand-500" />
           </span>
           <h2 className="font-display font-bold text-4xl sm:text-5xl text-[var(--text-primary)]">
-            Latest from <span className="gradient-text">LinkedIn</span>
+            {t('linkedin.titlePrefix', 'Latest from')}{' '}
+            <span className="gradient-text">{t('linkedin.titleHighlight', 'LinkedIn')}</span>
           </h2>
         </div>
 

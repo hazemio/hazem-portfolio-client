@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { FiExternalLink, FiGithub, FiStar, FiArrowRight, FiImage } from 'react-icons/fi';
 import { useScrollReveal, useApi } from '../../hooks';
 import { projectsApi } from '../../api';
 import { Project } from '../../types';
+import { useLocalized } from '../../utils/localized';
 
 function getProjectRole(project: Project): string {
   const techs = (project.technologies || []).map((t) => t.toLowerCase()).join(' ');
@@ -27,10 +29,14 @@ function getProjectRole(project: Project): string {
 }
 
 function ProjectCard({ project, index }: { project: Project; index: number }) {
+  const { t } = useTranslation();
+  const { loc } = useLocalized();
   const [hovered, setHovered] = useState(false);
   const roleBadge = getProjectRole(project);
   const liveLink = project.demoUrl || project.liveUrl;
   const displayImg = project.imageUrl || (project.images && project.images[0]?.imageUrl);
+  const title = loc(project, 'title');
+  const description = loc(project, 'description');
 
   return (
     <motion.div
@@ -71,7 +77,7 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
               {project.featured && (
                 <div className="flex items-center gap-1.5 bg-brand-500/90 text-white text-[11px] font-semibold px-2.5 py-1 rounded-full backdrop-blur-md shadow-xs">
                   <FiStar size={11} />
-                  <span>Featured</span>
+                  <span>{t('projects.featured', 'Featured')}</span>
                 </div>
               )}
               {project.images && project.images.length > 1 && (
@@ -96,25 +102,25 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
           <div>
             <Link to={`/projects/${project.id}`}>
               <h3 className="font-display font-bold text-lg text-[var(--text-primary)] mb-2 group-hover:text-brand-400 transition-colors line-clamp-1">
-                {project.title}
+                {title}
               </h3>
             </Link>
             <p className="text-[var(--text-secondary)] text-xs sm:text-sm leading-relaxed line-clamp-2 mb-4">
-              {project.description}
+              {description}
             </p>
           </div>
 
           {/* Technologies */}
           {Array.isArray(project.technologies) && project.technologies.length > 0 && (
             <div className="flex flex-wrap gap-1.5 pt-1">
-              {project.technologies.slice(0, 4).map((tech) => (
-                <span key={tech} className="tag text-[11px] py-0.5 px-2">
+              {Array.from(new Set(project.technologies.map(t => String(t).trim()))).slice(0, 4).map((tech, tIdx) => (
+                <span key={`${project.id}-tech-${tech}-${tIdx}`} className="tag text-[11px] py-0.5 px-2">
                   {tech}
                 </span>
               ))}
-              {project.technologies.length > 4 && (
+              {new Set(project.technologies.map(t => String(t).trim())).size > 4 && (
                 <span className="tag text-[11px] py-0.5 px-2 text-[var(--text-muted)]">
-                  +{project.technologies.length - 4}
+                  +{new Set(project.technologies.map(t => String(t).trim())).size - 4}
                 </span>
               )}
             </div>
@@ -128,7 +134,7 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
           to={`/projects/${project.id}`}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-400 hover:text-brand-300 hover:translate-x-0.5 transition-all"
         >
-          <span>Details</span>
+          <span>{t('projects.details', 'Details')}</span>
           <FiArrowRight size={13} />
         </Link>
 
@@ -142,7 +148,7 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
               title="View GitHub Repository"
             >
               <FiGithub size={13} />
-              <span className="hidden xs:inline">Code</span>
+              <span className="hidden xs:inline">{t('projects.code', 'Code')}</span>
             </a>
           )}
 
@@ -155,7 +161,7 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
               title="Open Live Application"
             >
               <FiExternalLink size={13} />
-              <span>Live Demo</span>
+              <span>{t('projects.liveDemo', 'Live Demo')}</span>
             </a>
           )}
         </div>
@@ -165,6 +171,7 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
 }
 
 export default function ProjectsSection() {
+  const { t } = useTranslation();
   const sectionRef = useScrollReveal();
   const { data: projects, loading } = useApi<Project[]>(() => projectsApi.getAll());
   const [filter, setFilter] = useState<'all' | 'featured'>('all');
@@ -182,14 +189,15 @@ export default function ProjectsSection() {
         <div className="mb-12 text-center" data-reveal>
           <span className="font-mono text-sm text-brand-500 flex items-center justify-center gap-2 mb-3">
             <span className="w-6 h-px bg-brand-500" />
-            My Work
+            {t('projects.tagline', 'My Work')}
             <span className="w-6 h-px bg-brand-500" />
           </span>
           <h2 className="font-display font-bold text-4xl sm:text-5xl text-[var(--text-primary)]">
-            Featured <span className="gradient-text">Projects</span>
+            {t('projects.titlePrefix', 'Featured')}{' '}
+            <span className="gradient-text">{t('projects.titleHighlight', 'Projects')}</span>
           </h2>
           <p className="text-[var(--text-secondary)] mt-4 max-w-xl mx-auto">
-            A selection of projects I've built — from full-stack web apps to creative experiments.
+            {t('projects.subtitle', "A selection of projects I've built — from full-stack web apps to creative experiments.")}
           </p>
         </div>
 
@@ -205,7 +213,7 @@ export default function ProjectsSection() {
                   : 'glass-light border border-[var(--border)] text-[var(--text-secondary)] hover:border-brand-500/30'
               }`}
             >
-              {f}
+              {f === 'all' ? t('projects.all', 'All') : t('projects.featured', 'Featured')}
             </button>
           ))}
         </div>
@@ -218,7 +226,7 @@ export default function ProjectsSection() {
           </div>
         ) : displayed.length === 0 ? (
           <div className="text-center py-20 text-[var(--text-muted)]">
-            No projects found.
+            {t('projects.empty', 'No projects found.')}
           </div>
         ) : (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">

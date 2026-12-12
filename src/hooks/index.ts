@@ -64,6 +64,7 @@ export function useMagneticButton(strength = 0.4) {
     return () => {
       el.removeEventListener('mousemove', handleMove);
       el.removeEventListener('mouseleave', handleLeave);
+      gsap.killTweensOf(el);
     };
   }, [strength]);
 

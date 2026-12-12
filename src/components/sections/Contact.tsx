@@ -18,8 +18,10 @@ import { toast } from 'react-hot-toast';
 import { useScrollReveal, useApi } from '../../hooks';
 import { messagesApi, profileApi } from '../../api';
 import { Profile } from '../../types';
+import { useTranslation } from 'react-i18next';
 
 export default function ContactSection() {
+  const { t } = useTranslation();
   const sectionRef = useScrollReveal({ stagger: 0.12 });
   const { data: profile } = useApi<Profile>(() => profileApi.get());
 
@@ -36,7 +38,7 @@ export default function ContactSection() {
   const handleCopyEmail = () => {
     navigator.clipboard.writeText(email);
     setCopiedEmail(true);
-    toast.success('Email copied to clipboard!');
+    toast.success(t('contact.copied', 'Email copied to clipboard!'));
     setTimeout(() => setCopiedEmail(false), 2000);
   };
 
@@ -46,7 +48,7 @@ export default function ContactSection() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name || !form.email || !form.message) {
-      toast.error('Please fill in all required fields');
+      toast.error(t('contact.requiredToast', 'Please fill in all required fields'));
       return;
     }
     setLoading(true);
@@ -54,9 +56,9 @@ export default function ContactSection() {
       await messagesApi.send(form);
       setSent(true);
       setForm({ name: '', email: '', subject: '', message: '' });
-      toast.success("Message sent! I'll get back to you soon 🎉");
+      toast.success(t('contact.successToast', "Message sent! I'll get back to you soon 🎉"));
     } catch {
-      toast.error('Failed to send message. Please try again.');
+      toast.error(t('contact.errorToast', 'Failed to send message. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -74,14 +76,14 @@ export default function ContactSection() {
         <div className="mb-16 text-center" data-reveal>
           <span className="font-mono text-sm text-brand-500 flex items-center justify-center gap-2 mb-3">
             <span className="w-6 h-px bg-brand-500" />
-            Get In Touch
+            {t('contact.tagline', 'Get In Touch')}
             <span className="w-6 h-px bg-brand-500" />
           </span>
           <h2 className="font-display font-bold text-4xl sm:text-5xl text-[var(--text-primary)]">
-            Let's Build Something <span className="gradient-text">Exceptional</span>
+            {t('contact.titlePrefix', "Let's Build Something")} <span className="gradient-text">{t('contact.titleHighlight', 'Exceptional')}</span>
           </h2>
           <p className="text-[var(--text-secondary)] mt-4 max-w-xl mx-auto text-base sm:text-lg">
-            Have a project in mind, need a security consultation, or looking to discuss full-time roles? Let's connect.
+            {t('contact.subtitle', "Have a project in mind, need a security consultation, or looking to discuss full-time roles? Let's connect.")}
           </p>
         </div>
 
@@ -97,7 +99,7 @@ export default function ContactSection() {
                   <span className="relative inline-flex rounded-full h-3 w-3 bg-accent-emerald" />
                 </span>
                 <span className="text-sm font-semibold text-[var(--text-primary)]">
-                  Available for Hire &amp; Consulting
+                  {t('contact.status', 'Available for Hire & Consulting')}
                 </span>
               </div>
               <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
@@ -189,7 +191,7 @@ export default function ContactSection() {
                   <FiMapPin size={18} />
                 </div>
                 <div>
-                  <div className="text-xs font-mono text-[var(--text-muted)]">Location</div>
+                  <div className="text-xs font-mono text-[var(--text-muted)]">{t('about.location', 'Location')}</div>
                   <div className="text-sm font-medium text-[var(--text-primary)]">
                     {location}
                     <span className="text-xs text-[var(--text-muted)] block sm:inline sm:ml-2">
@@ -203,7 +205,7 @@ export default function ContactSection() {
             {/* Response Time Reassurance */}
             <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] px-1">
               <FiClock size={14} className="text-brand-500 shrink-0" />
-              <span>We respond within 24 hours.</span>
+              <span>{t('contact.quickResponse', 'Quick response within 24 hours guaranteed.')}</span>
             </div>
           </div>
 
@@ -219,17 +221,17 @@ export default function ContactSection() {
                   <FiCheckCircle size={32} />
                 </div>
                 <h3 className="font-display font-bold text-2xl text-[var(--text-primary)] mb-2">
-                  Message Dispatched Successfully!
+                  {t('contact.successTitle', 'Message Dispatched Successfully!')}
                 </h3>
                 <p className="text-[var(--text-secondary)] text-sm sm:text-base mb-6 max-w-md mx-auto">
-                  Thank you for reaching out. Your message has been routed to my primary inbox and I will respond promptly.
+                  {t('contact.successDesc', 'Thank you for reaching out. Your message has been routed to my primary inbox and I will respond promptly.')}
                 </p>
                 <button
                   type="button"
                   onClick={() => setSent(false)}
                   className="btn-outline"
                 >
-                  Send Another Inquiry
+                  {t('contact.sendAnother', 'Send Another Inquiry')}
                 </button>
               </motion.div>
             ) : (
@@ -241,14 +243,14 @@ export default function ContactSection() {
                   <div>
                     <label className="block text-xs sm:text-sm font-medium text-[var(--text-secondary)] mb-2">
                       <span className="flex items-center gap-1.5">
-                        <FiUser size={13} /> Your Name *
+                        <FiUser size={13} /> {t('contact.nameLabel', 'Your Name')} *
                       </span>
                     </label>
                     <input
                       name="name"
                       value={form.name}
                       onChange={handleChange}
-                      placeholder="e.g. Sarah Connor"
+                      placeholder={t('contact.namePlaceholder', 'e.g. Alex Johnson')}
                       className="input-field"
                       required
                     />
@@ -257,7 +259,7 @@ export default function ContactSection() {
                   <div>
                     <label className="block text-xs sm:text-sm font-medium text-[var(--text-secondary)] mb-2">
                       <span className="flex items-center gap-1.5">
-                        <FiMail size={13} /> Email Address *
+                        <FiMail size={13} /> {t('contact.emailLabel', 'Your Email')} *
                       </span>
                     </label>
                     <input
@@ -265,7 +267,7 @@ export default function ContactSection() {
                       type="email"
                       value={form.email}
                       onChange={handleChange}
-                      placeholder="name@company.com"
+                      placeholder={t('contact.emailPlaceholder', 'e.g. alex@example.com')}
                       className="input-field"
                       required
                     />
@@ -274,13 +276,13 @@ export default function ContactSection() {
 
                 <div>
                   <label className="block text-xs sm:text-sm font-medium text-[var(--text-secondary)] mb-2">
-                    Subject / Project Nature
+                    {t('contact.subjectLabel', 'Subject (Optional)')}
                   </label>
                   <input
                     name="subject"
                     value={form.subject}
                     onChange={handleChange}
-                    placeholder="e.g. Full-Stack Role / Security Audit / Project Consultation"
+                    placeholder={t('contact.subjectPlaceholder', 'e.g. Project Inquiry / Security Consultation')}
                     className="input-field"
                   />
                 </div>
@@ -288,14 +290,14 @@ export default function ContactSection() {
                 <div>
                   <label className="block text-xs sm:text-sm font-medium text-[var(--text-secondary)] mb-2">
                     <span className="flex items-center gap-1.5">
-                      <FiMessageSquare size={13} /> Message Details *
+                      <FiMessageSquare size={13} /> {t('contact.messageLabel', 'Message')} *
                     </span>
                   </label>
                   <textarea
                     name="message"
                     value={form.message}
                     onChange={handleChange}
-                    placeholder="Describe your requirements, timeline, or engineering goals..."
+                    placeholder={t('contact.messagePlaceholder', 'Tell me about your project, goals, or timeline...')}
                     rows={5}
                     className="input-field resize-none"
                     required
@@ -315,12 +317,12 @@ export default function ContactSection() {
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                       </svg>
-                      <span>Transmitting Message...</span>
+                      <span>{t('contact.sending', 'Sending Message...')}</span>
                     </span>
                   ) : (
                     <>
                       <FiSend size={16} />
-                      <span>Transmit Message</span>
+                      <span>{t('contact.sendMessage', 'Send Message')}</span>
                     </>
                   )}
                 </motion.button>

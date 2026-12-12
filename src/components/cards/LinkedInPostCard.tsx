@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { FaLinkedin } from 'react-icons/fa';
 import { FiExternalLink, FiCalendar, FiStar } from 'react-icons/fi';
@@ -20,6 +21,7 @@ export default function LinkedInPostCard({
   index = 0,
 }: LinkedInPostCardProps) {
   const [imgError, setImgError] = useState(false);
+  const { t } = useTranslation();
   const targetUrl = post.linkedinUrl || post.postUrl;
   const postContent = post.content || post.text || '';
   const hasImage = Boolean(post.imageUrl && !imgError);
@@ -97,7 +99,7 @@ export default function LinkedInPostCard({
                 <FaLinkedin size={24} />
               </div>
               <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                LinkedIn Update
+                {t('linkedin.update', 'LinkedIn Update')}
               </span>
             </div>
           )}
@@ -112,7 +114,7 @@ export default function LinkedInPostCard({
         {/* Main Content Area */}
         <div className="p-5 pt-4">
           <h3 className="font-display font-semibold text-base sm:text-lg text-[var(--text-primary)] leading-snug line-clamp-2 mb-2 group-hover:text-brand-400 transition-colors">
-            {post.title || 'LinkedIn Post'}
+            {post.title || t('linkedin.defaultTitle', 'LinkedIn Post')}
           </h3>
 
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-3">
@@ -125,7 +127,7 @@ export default function LinkedInPostCard({
       <div className="p-5 pt-0 mt-auto">
         <div className="pt-4 border-t border-[var(--border)]/40 flex items-center justify-between gap-3">
           <div className="text-[11px] font-mono text-[var(--text-muted)] truncate">
-            {post.source === 'OAUTH' ? 'Imported from LinkedIn' : 'Shared on LinkedIn'}
+            {post.source === 'OAUTH' ? t('linkedin.imported', 'Imported from LinkedIn') : t('linkedin.shared', 'Shared on LinkedIn')}
           </div>
 
           {targetUrl ? (
@@ -135,7 +137,7 @@ export default function LinkedInPostCard({
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs font-semibold bg-brand-500/10 hover:bg-brand-500 text-brand-400 hover:text-white border border-brand-500/20 hover:border-brand-500 transition-all duration-200 shrink-0 shadow-sm hover:shadow-[0_0_20px_rgba(99,102,241,0.3)]"
             >
-              <span>View on LinkedIn</span>
+              <span>{t('linkedin.viewOn', 'View on LinkedIn')}</span>
               <FiExternalLink size={12} />
             </a>
           ) : (

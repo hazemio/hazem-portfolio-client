@@ -147,7 +147,7 @@ export default function CrudTable({
                   <tr key={item.id} className="hover:bg-[var(--bg-overlay)] transition-colors group">
                     <td className="px-6 py-4">{renderRow(item)}</td>
                     <td className="px-4 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center justify-end gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                         {onUploadImg && (
                           <label className="cursor-pointer p-2 rounded-lg text-[var(--text-muted)] hover:text-accent-cyan hover:bg-accent-cyan/10 transition-colors">
                             <input

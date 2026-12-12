@@ -10,16 +10,27 @@ import PortfolioPage from './pages/Portfolio';
 import AdminLogin from './pages/admin/Login';
 import AdminLayout from './pages/admin/Layout';
 import ProtectedRoute from './components/admin/ProtectedRoute';
+import ClientProtectedRoute from './components/client/ClientProtectedRoute';
+import ClientLayout from './pages/client/ClientLayout';
+import ClientLogin from './pages/client/ClientLogin';
+import ClientRegister from './pages/client/ClientRegister';
 import { AdminSocialLinks, AdminSkills, AdminServices, AdminExperience, AdminEducation } from './pages/admin/AdminEntities';
 
 const ProjectDetailsPage = lazy(() => import('./pages/ProjectDetails'));
 const PrivacyPage = lazy(() => import('./pages/Privacy'));
+const ClientDashboard = lazy(() => import('./pages/client/ClientDashboard'));
+const ClientProjectWorkspace = lazy(() => import('./pages/client/ClientProjectWorkspace'));
+
 const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'));
 const AdminProfile = lazy(() => import('./pages/admin/AdminProfile'));
 const AdminProjects = lazy(() => import('./pages/admin/AdminProjects'));
 const AdminCertificates = lazy(() => import('./pages/admin/AdminCertificates'));
 const AdminMessages = lazy(() => import('./pages/admin/AdminMessages'));
 const AdminLinkedIn = lazy(() => import('./pages/admin/AdminLinkedIn'));
+const AdminClientProjects = lazy(() => import('./pages/admin/AdminClientProjects'));
+const AdminServiceRequests = lazy(() => import('./pages/admin/AdminServiceRequests'));
+const AdminPayments = lazy(() => import('./pages/admin/AdminPayments'));
+const AdminPaymentMethods = lazy(() => import('./pages/admin/AdminPaymentMethods'));
 
 const Spin = () => (
   <div className="flex items-center justify-center min-h-[50vh]">
@@ -62,6 +73,7 @@ export default function App() {
         }}
       />
       <Routes>
+        {/* Public Portfolio Routes */}
         <Route element={<PublicLayout />}>
           <Route path="/" element={<PortfolioPage />} />
           <Route
@@ -81,7 +93,43 @@ export default function App() {
             }
           />
         </Route>
+
+        {/* Client Auth Routes */}
+        <Route path="/client/login" element={<ClientLogin />} />
+        <Route path="/client/register" element={<ClientRegister />} />
+
+        {/* Protected Client Workspace */}
+        <Route
+          path="/client"
+          element={
+            <ClientProtectedRoute>
+              <ClientLayout />
+            </ClientProtectedRoute>
+          }
+        >
+          <Route index element={<Navigate to="/client/dashboard" replace />} />
+          <Route
+            path="dashboard"
+            element={
+              <Suspense fallback={<Spin />}>
+                <ClientDashboard />
+              </Suspense>
+            }
+          />
+          <Route
+            path="projects/:projectId"
+            element={
+              <Suspense fallback={<Spin />}>
+                <ClientProjectWorkspace />
+              </Suspense>
+            }
+          />
+        </Route>
+
+        {/* Admin Login */}
         <Route path="/tech/mode1/dash/hg/admin/login" element={<AdminLogin />} />
+
+        {/* Protected Admin Dashboard */}
         <Route
           path="/tech/mode1/dash/hg/admin"
           element={
@@ -95,6 +143,38 @@ export default function App() {
             element={
               <Suspense fallback={<Spin />}>
                 <AdminDashboard />
+              </Suspense>
+            }
+          />
+          <Route
+            path="client-projects"
+            element={
+              <Suspense fallback={<Spin />}>
+                <AdminClientProjects />
+              </Suspense>
+            }
+          />
+          <Route
+            path="service-requests"
+            element={
+              <Suspense fallback={<Spin />}>
+                <AdminServiceRequests />
+              </Suspense>
+            }
+          />
+          <Route
+            path="payments"
+            element={
+              <Suspense fallback={<Spin />}>
+                <AdminPayments />
+              </Suspense>
+            }
+          />
+          <Route
+            path="payment-methods"
+            element={
+              <Suspense fallback={<Spin />}>
+                <AdminPaymentMethods />
               </Suspense>
             }
           />
@@ -179,6 +259,8 @@ export default function App() {
             }
           />
         </Route>
+
+        {/* Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

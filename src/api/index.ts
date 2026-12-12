@@ -20,13 +20,22 @@ export const clearCsrfToken = () => {
   csrfToken = null;
 };
 
-// Request Interceptor: Attach CSRF Token
+// Request Interceptor: Attach CSRF Token & Auth Header
 api.interceptors.request.use((config) => {
   if (
     csrfToken &&
     ['post', 'put', 'patch', 'delete'].includes(config.method?.toLowerCase() || '')
   ) {
     config.headers['x-csrf-token'] = csrfToken;
+  }
+  // Attach token if on client or admin route
+  const isClientPath = window.location.pathname.startsWith('/client');
+  const token = isClientPath
+    ? localStorage.getItem('customer_token') || localStorage.getItem('portfolio_token')
+    : localStorage.getItem('portfolio_token') || localStorage.getItem('customer_token');
+
+  if (token && !config.headers['Authorization']) {
+    config.headers['Authorization'] = `Bearer ${token}`;
   }
   return config;
 });
@@ -287,6 +296,135 @@ export const linkedinApi = {
   },
 };
 
+// ─── Customer Auth ─────────────────────────────────────────────────────────────
+export const customerAuthApi = {
+  register: (data: { name: string; email: string; password: string; phone?: string; company?: string }) =>
+    api.post('/customer-auth/register', data),
+  login: (data: { email: string; password: string }) =>
+    api.post('/customer-auth/login', data),
+  logout: () => api.post('/customer-auth/logout'),
+  me: () => api.get('/customer-auth/me'),
+  updateProfile: (data: { name?: string; phone?: string; company?: string; avatarUrl?: string }) =>
+    api.patch('/customer-auth/profile', data),
+};
+
+// ─── Client Projects & Requests ───────────────────────────────────────────────
+export const clientProjectsApi = {
+  // Public / client request
+  submitRequest: (data: {
+    serviceId?: string;
+    serviceTitle?: string;
+    customerName: string;
+    customerEmail: string;
+    customerPhone?: string;
+    customerCompany?: string;
+    description: string;
+    budget?: string;
+    preferredDeadline?: string;
+    attachments?: string[];
+  }) => api.post('/service-requests', data),
+
+  // Customer workspace
+  getMyProjects: () => api.get('/client/projects'),
+  getMyProject: (id: string) => api.get(`/client/projects/${id}`),
+
+  // Admin management
+  getAllRequestsAdmin: () => api.get('/admin/service-requests'),
+  updateRequestStatusAdmin: (id: string, status: string) =>
+    api.patch(`/admin/service-requests/${id}/status`, { status }),
+  getAllAdmin: (params?: { status?: string; search?: string }) =>
+    api.get('/admin/client-projects', { params }),
+  getAdminOne: (id: string) => api.get(`/admin/client-projects/${id}`),
+  createAdmin: (data: any) => api.post('/admin/client-projects', data),
+  updateAdmin: (id: string, data: any) =>
+    api.patch(`/admin/client-projects/${id}`, data),
+
+  // Milestones
+  addMilestone: (projectId: string, data: any) =>
+    api.post(`/admin/client-projects/${projectId}/milestones`, data),
+  updateMilestone: (milestoneId: string, data: any) =>
+    api.patch(`/admin/milestones/${milestoneId}`, data),
+  deleteMilestone: (milestoneId: string) =>
+    api.delete(`/admin/milestones/${milestoneId}`),
+
+  // Customers
+  getCustomersAdmin: () => api.get('/admin/customers'),
+};
+
+// ─── Project Chat ─────────────────────────────────────────────────────────────
+export const chatApi = {
+  getMessages: (projectId: string, since?: string) =>
+    api.get(`/chat/${projectId}/messages${since ? `?since=${encodeURIComponent(since)}` : ''}`),
+  sendMessage: (projectId: string, data: { message: string; messageType?: string; fileUrl?: string; fileName?: string; fileSize?: number }) =>
+    api.post(`/chat/${projectId}/messages`, data),
+  markAsRead: (projectId: string) => api.patch(`/chat/${projectId}/read`),
+  uploadAttachment: (projectId: string, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return api.post<{ url: string; publicId: string; fileName: string; fileSize: number }>(
+      `/chat/${projectId}/upload`,
+      fd,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    );
+  },
+};
+
+// ─── Payments & Methods ───────────────────────────────────────────────────────
+export const paymentsApi = {
+  getActiveMethods: () => api.get('/payments/methods'),
+  submitPayment: (data: {
+    projectId: string;
+    paymentMethodId?: string;
+    amount: number;
+    currency?: string;
+    receiptUrl?: string;
+    receiptId?: string;
+    transactionReference?: string;
+    senderAccount?: string;
+    notes?: string;
+  }) => api.post('/payments', data),
+  uploadReceipt: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return api.post<{ url: string; publicId: string }>(
+      '/payments/upload-receipt',
+      fd,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    );
+  },
+  // Admin
+  getAllAdmin: (status?: string) =>
+    api.get(`/admin/payments${status ? `?status=${status}` : ''}`),
+  verifyPayment: (id: string, notes?: string) =>
+    api.patch(`/admin/payments/${id}/verify`, { notes }),
+  rejectPayment: (id: string, reason: string) =>
+    api.patch(`/admin/payments/${id}/reject`, { reason }),
+  getMethodsAdmin: () => api.get('/admin/payment-methods'),
+  createMethod: (data: any) => api.post('/admin/payment-methods', data),
+  updateMethod: (id: string, data: any) =>
+    api.patch(`/admin/payment-methods/${id}`, data),
+  deleteMethod: (id: string) => api.delete(`/admin/payment-methods/${id}`),
+};
+
+// ─── Deliveries ───────────────────────────────────────────────────────────────
+export const deliveriesApi = {
+  initiateDelivery: (
+    projectId: string,
+    data: {
+      title?: string;
+      message: string;
+      liveUrl?: string;
+      repoUrl?: string;
+      files?: string[];
+      finalPrice: number;
+    },
+  ) => api.post(`/admin/client-projects/${projectId}/deliver`, data),
+  acceptDelivery: (deliveryId: string) =>
+    api.post(`/client/deliveries/${deliveryId}/accept`),
+  requestRevision: (deliveryId: string, notes: string) =>
+    api.post(`/client/deliveries/${deliveryId}/request-revision`, { notes }),
+};
+
 export const {
   getLinkedInPosts,
   createLinkedInPost,
@@ -294,5 +432,113 @@ export const {
   deleteLinkedInPost,
   uploadLinkedInPostImage,
 } = linkedinApi;
+
+// ─── Ramadan Seasonal Experience ──────────────────────────────────────────────
+export const ramadanApi = {
+  getPublic: () => api.get('/ramadan/public'),
+  getSettings: () => api.get('/ramadan/settings'),
+  updateSettings: (data: Record<string, unknown>) =>
+    api.patch('/ramadan/settings', data),
+  uploadNasheed: (file: File) => {
+    const fd = new FormData();
+    fd.append('audio', file);
+    return api.post('/ramadan/settings/upload-nasheed', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+
+  // Verses
+  getVerses: (all = false) => api.get(`/ramadan/verses${all ? '?all=true' : ''}`),
+  createVerse: (data: Record<string, unknown>) => api.post('/ramadan/verses', data),
+  updateVerse: (id: string, data: Record<string, unknown>) =>
+    api.patch(`/ramadan/verses/${id}`, data),
+  deleteVerse: (id: string) => api.delete(`/ramadan/verses/${id}`),
+  uploadVerseImage: (id: string, file: File) => {
+    const fd = new FormData();
+    fd.append('image', file);
+    return api.post(`/ramadan/verses/${id}/upload-image`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  uploadVerseAudio: (id: string, file: File) => {
+    const fd = new FormData();
+    fd.append('audio', file);
+    return api.post(`/ramadan/verses/${id}/upload-audio`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+
+  // Hadiths
+  getHadiths: (all = false) => api.get(`/ramadan/hadiths${all ? '?all=true' : ''}`),
+  createHadith: (data: Record<string, unknown>) => api.post('/ramadan/hadiths', data),
+  updateHadith: (id: string, data: Record<string, unknown>) =>
+    api.patch(`/ramadan/hadiths/${id}`, data),
+  deleteHadith: (id: string) => api.delete(`/ramadan/hadiths/${id}`),
+
+  // Duas
+  getDuas: (all = false) => api.get(`/ramadan/duas${all ? '?all=true' : ''}`),
+  createDua: (data: Record<string, unknown>) => api.post('/ramadan/duas', data),
+  updateDua: (id: string, data: Record<string, unknown>) =>
+    api.patch(`/ramadan/duas/${id}`, data),
+  deleteDua: (id: string) => api.delete(`/ramadan/duas/${id}`),
+
+  // Quotes
+  getQuotes: (all = false) => api.get(`/ramadan/quotes${all ? '?all=true' : ''}`),
+  createQuote: (data: Record<string, unknown>) => api.post('/ramadan/quotes', data),
+  updateQuote: (id: string, data: Record<string, unknown>) =>
+    api.patch(`/ramadan/quotes/${id}`, data),
+  deleteQuote: (id: string) => api.delete(`/ramadan/quotes/${id}`),
+
+  // Videos
+  getVideos: (all = false, category?: string, search?: string) => {
+    const params = new URLSearchParams();
+    if (all) params.set('all', 'true');
+    if (category) params.set('category', category);
+    if (search) params.set('search', search);
+    const qs = params.toString();
+    return api.get(`/ramadan/videos${qs ? `?${qs}` : ''}`);
+  },
+  createVideo: (data: Record<string, unknown>) => api.post('/ramadan/videos', data),
+  updateVideo: (id: string, data: Record<string, unknown>) =>
+    api.patch(`/ramadan/videos/${id}`, data),
+  deleteVideo: (id: string) => api.delete(`/ramadan/videos/${id}`),
+  reorderVideos: (ids: string[]) => api.patch('/ramadan/videos/reorder', { ids }),
+  uploadVideoFile: (id: string, file: File) => {
+    const fd = new FormData();
+    fd.append('video', file);
+    return api.post(`/ramadan/videos/${id}/upload-video`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  uploadVideoThumbnail: (id: string, file: File) => {
+    const fd = new FormData();
+    fd.append('image', file);
+    return api.post(`/ramadan/videos/${id}/upload-thumbnail`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+
+  // Gallery
+  getGallery: (all = false, category?: string) => {
+    const params = new URLSearchParams();
+    if (all) params.set('all', 'true');
+    if (category) params.set('category', category);
+    const qs = params.toString();
+    return api.get(`/ramadan/gallery${qs ? `?${qs}` : ''}`);
+  },
+  createGalleryItem: (data: Record<string, unknown>) =>
+    api.post('/ramadan/gallery', data),
+  updateGalleryItem: (id: string, data: Record<string, unknown>) =>
+    api.patch(`/ramadan/gallery/${id}`, data),
+  deleteGalleryItem: (id: string) => api.delete(`/ramadan/gallery/${id}`),
+  reorderGallery: (ids: string[]) => api.patch('/ramadan/gallery/reorder', { ids }),
+  uploadGalleryImage: (id: string, file: File) => {
+    const fd = new FormData();
+    fd.append('image', file);
+    return api.post(`/ramadan/gallery/${id}/upload-image`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+};
 
 export default api;

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   FiArrowLeft,
   FiExternalLink,
@@ -11,6 +12,7 @@ import {
 } from 'react-icons/fi';
 import { Project } from '../../types';
 import { toast } from 'react-hot-toast';
+import { useLocalized } from '../../utils/localized';
 
 interface ProjectHeroProps {
   project: Project;
@@ -41,8 +43,12 @@ export function getEmbeddableYoutubeUrl(url?: string): string | null {
 
 export const ProjectHero: React.FC<ProjectHeroProps> = ({ project }) => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
+  const { loc } = useLocalized();
   const [copied, setCopied] = useState(false);
 
+  const title = loc(project, 'title');
+  const description = loc(project, 'description');
   const embedUrl = getEmbeddableYoutubeUrl(project.youtubeUrl);
   const demoUrl = project.demoUrl || project.liveUrl;
 
@@ -51,15 +57,15 @@ export const ProjectHero: React.FC<ProjectHeroProps> = ({ project }) => {
     if (navigator.share) {
       navigator
         .share({
-          title: project.title,
-          text: project.description,
+          title,
+          text: description,
           url: shareUrl,
         })
         .catch(() => {});
     } else {
       navigator.clipboard.writeText(shareUrl);
       setCopied(true);
-      toast.success('Project link copied to clipboard!');
+      toast.success(t('contact.copied', 'Project link copied to clipboard!'));
       setTimeout(() => setCopied(false), 2500);
     }
   };
@@ -89,7 +95,7 @@ export const ProjectHero: React.FC<ProjectHeroProps> = ({ project }) => {
             className="btn-ghost group inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-full glass-light hover:border-brand-500/40 transition-all"
           >
             <FiArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-            <span>Back to Projects</span>
+            <span>{t('projectDetails.allProjects', 'Back to Projects')}</span>
           </button>
         </motion.div>
 
@@ -103,7 +109,7 @@ export const ProjectHero: React.FC<ProjectHeroProps> = ({ project }) => {
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-500/15 border border-brand-500/30 text-brand-500 text-xs font-semibold uppercase tracking-wider mb-6 backdrop-blur-md"
             >
               <FiStar className="w-3.5 h-3.5 fill-brand-500/20" />
-              <span>Featured Project</span>
+              <span>{t('projects.featured', 'Featured Project')}</span>
             </motion.div>
           )}
 
@@ -113,7 +119,7 @@ export const ProjectHero: React.FC<ProjectHeroProps> = ({ project }) => {
             transition={{ duration: 0.5, delay: 0.2 }}
             className="font-display font-bold text-4xl sm:text-5xl lg:text-6xl text-[var(--text-primary)] leading-tight mb-6"
           >
-            {project.title}
+            {title}
           </motion.h1>
 
           <motion.p
@@ -122,7 +128,7 @@ export const ProjectHero: React.FC<ProjectHeroProps> = ({ project }) => {
             transition={{ duration: 0.5, delay: 0.3 }}
             className="text-lg sm:text-xl text-[var(--text-secondary)] leading-relaxed max-w-2xl mx-auto"
           >
-            {project.description}
+            {description}
           </motion.p>
 
           {/* Action Buttons */}
@@ -140,7 +146,7 @@ export const ProjectHero: React.FC<ProjectHeroProps> = ({ project }) => {
                 className="btn-primary flex items-center gap-2 px-6 py-3 rounded-xl shadow-brand hover:shadow-brand-lg"
               >
                 <FiExternalLink className="w-4 h-4" />
-                <span>Visit Live Demo</span>
+                <span>{t('projectDetails.liveSite', 'Visit Live Demo')}</span>
               </a>
             )}
 
@@ -152,7 +158,7 @@ export const ProjectHero: React.FC<ProjectHeroProps> = ({ project }) => {
                 className="btn-outline flex items-center gap-2 px-6 py-3 rounded-xl"
               >
                 <FiGithub className="w-4 h-4" />
-                <span>GitHub Repository</span>
+                <span>{t('projectDetails.github', 'GitHub Repository')}</span>
               </a>
             )}
 
@@ -166,7 +172,7 @@ export const ProjectHero: React.FC<ProjectHeroProps> = ({ project }) => {
               ) : (
                 <FiShare2 className="w-4 h-4 text-[var(--text-secondary)]" />
               )}
-              <span>{copied ? 'Copied!' : 'Share'}</span>
+              <span>{copied ? t('contact.copied', 'Copied!') : t('common.share', 'Share')}</span>
             </button>
           </motion.div>
         </div>

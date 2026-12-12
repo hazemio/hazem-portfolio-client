@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FiMoon, FiClock } from 'react-icons/fi';
-import { FaStar } from 'react-icons/fa';
-import { useApi } from '../../hooks';
-import { profileApi } from '../../api';
-import { Profile } from '../../types';
+import { useTranslation } from 'react-i18next';
+import { FiMoon, FiClock, FiExternalLink } from 'react-icons/fi';
+import { useRamadan } from '../../context/RamadanContext';
 
 interface TimeLeft {
   days: number;
@@ -14,116 +12,122 @@ interface TimeLeft {
 }
 
 export default function RamadanBanner() {
-  const { data: profile } = useApi<Profile>(() => profileApi.get());
+  const { i18n } = useTranslation();
+  const { isRamadanActive, settings, shouldAnimate } = useRamadan();
   const [timeLeft, setTimeLeft] = useState<TimeLeft | null>(null);
-  const [isActive, setIsActive] = useState(false);
 
   useEffect(() => {
-    if (!profile) {
-      setIsActive(false);
+    if (!isRamadanActive || !settings?.countdownEnabled) {
+      setTimeLeft(null);
       return;
     }
-
-    const {
-      ramadanThemeEnabled,
-      ramadanThemeForceEnabled,
-      ramadanThemeStartDate,
-      ramadanThemeEndDate,
-    } = profile;
-
-    const now = new Date();
-    const isForce = !!ramadanThemeForceEnabled;
-
-    let isDateActive = false;
-    if (ramadanThemeEnabled && ramadanThemeStartDate && ramadanThemeEndDate) {
-      const start = new Date(ramadanThemeStartDate);
-      const end = new Date(ramadanThemeEndDate);
-      if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
-        isDateActive = now >= start && now <= end;
-      }
-    }
-
-    const activeState = isForce || isDateActive;
-    setIsActive(activeState);
-
-    // Dynamic body ambient class toggle when theme is active
-    if (activeState) {
-      document.body.classList.add('ramadan-theme-active');
-    } else {
-      document.body.classList.remove('ramadan-theme-active');
-    }
-  }, [profile]);
-
-  // Countdown timer logic
-  useEffect(() => {
-    if (!isActive || !profile?.ramadanTimerEnabled) {
+    const targetStr = settings.countdownTargetDate || settings.startDate || '2027-02-08T00:00:00';
+    const targetMs = new Date(targetStr).getTime();
+    if (isNaN(targetMs)) {
       setTimeLeft(null);
       return;
     }
 
-    // Determine target date: fallback to start date or configured target date (e.g. Next Ramadan)
-    const targetDateStr = profile.ramadanThemeStartDate || '2026-02-17T00:00:00';
-    const targetDate = new Date(targetDateStr).getTime();
-
-    const updateTimer = () => {
-      const now = new Date().getTime();
-      const difference = targetDate - now;
-
-      if (difference > 0) {
-        setTimeLeft({
-          days: Math.floor(difference / (1000 * 60 * 60 * 24)),
-          hours: Math.floor((difference % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)),
-          minutes: Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60)),
-          seconds: Math.floor((difference % (1000 * 60)) / 1000),
-        });
-      } else {
-        // If target date has passed, hide timer or show zeros
+    const update = () => {
+      const diff = targetMs - Date.now();
+      if (diff <= 0) {
         setTimeLeft(null);
+        return;
       }
+      setTimeLeft({
+        days: Math.floor(diff / 86400000),
+        hours: Math.floor((diff % 86400000) / 3600000),
+        minutes: Math.floor((diff % 3600000) / 60000),
+        seconds: Math.floor((diff % 60000) / 1000),
+      });
     };
 
-    updateTimer();
-    const interval = setInterval(updateTimer, 1000);
-    return () => clearInterval(interval);
-  }, [isActive, profile?.ramadanTimerEnabled, profile?.ramadanThemeStartDate]);
+    update();
+    const id = setInterval(update, 1000);
+    return () => clearInterval(id);
+  }, [isRamadanActive, settings?.countdownEnabled, settings?.countdownTargetDate, settings?.startDate]);
 
-  if (!isActive) return null;
+  if (!isRamadanActive || !settings?.bannerEnabled) return null;
 
-  const bannerText = profile?.ramadanBannerText || 'Ramadan Mubarak! 🌙 | رمضان مبارك';
+  const lang = i18n.language || 'en';
+  const bannerText =
+    lang.startsWith('tr') && settings.bannerTextTr
+      ? settings.bannerTextTr
+      : lang.startsWith('ar') && settings.bannerTextAr
+      ? settings.bannerTextAr
+      : settings.bannerText || 'Ramadan Mubarak! 🌙 | رمضان مبارك';
+
+  const mode = settings.bannerMode || 'glass';
+
+  const motionProps = !shouldAnimate
+    ? {}
+    : mode === 'fade'
+    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.7 } }
+    : mode === 'slide'
+    ? { initial: { x: -40, opacity: 0 }, animate: { x: 0, opacity: 1 }, transition: { duration: 0.6, ease: 'easeOut' as const } }
+    : { initial: { opacity: 0, y: -24 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.45, ease: 'easeOut' as const } };
+
+  const containerStyle =
+    mode === 'glass'
+      ? 'bg-gradient-to-r from-emerald-950/85 via-slate-900/90 to-amber-950/85 backdrop-blur-xl border-b border-amber-400/30'
+      : 'bg-gradient-to-r from-[#064e3b]/95 via-[#0b132b]/95 to-[#78350f]/95 border-b border-amber-500/30';
+
+  const content = (
+    <div className="container-custom flex flex-wrap items-center justify-between gap-2.5">
+      {mode === 'ticker' ? (
+        <div className="flex-1 overflow-hidden min-w-[200px]">
+          <div className="animate-ramadan-ticker gap-10 text-amber-200 font-medium tracking-wide">
+            <span>🌙 {bannerText}</span>
+            <span aria-hidden="true">✦ {settings.bannerTextAr || bannerText}</span>
+            <span aria-hidden="true">🌙 {bannerText}</span>
+            <span aria-hidden="true">✦ {settings.bannerTextAr || bannerText}</span>
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 font-medium min-w-0">
+          <span className="p-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 shrink-0">
+            <FiMoon size={13} />
+          </span>
+          <span className="tracking-wide text-amber-100 truncate">{bannerText}</span>
+          {settings.bannerLink && (
+            <a
+              href={settings.bannerLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200 underline underline-offset-2 shrink-0"
+            >
+              <FiExternalLink size={12} />
+            </a>
+          )}
+        </div>
+      )}
+
+      {settings.countdownEnabled && timeLeft && (
+        <div
+          aria-label="Ramadan countdown"
+          className="flex items-center gap-2 font-mono text-[11px] bg-black/40 px-3 py-1 rounded-full border border-amber-500/30 text-amber-200 shrink-0"
+        >
+          <FiClock size={12} className="text-amber-400" />
+          <div className="flex items-center gap-1.5">
+            <span className="font-bold">{timeLeft.days}d</span>:
+            <span className="font-bold">{String(timeLeft.hours).padStart(2, '0')}h</span>:
+            <span className="font-bold">{String(timeLeft.minutes).padStart(2, '0')}m</span>:
+            <span className="font-bold text-amber-400">{String(timeLeft.seconds).padStart(2, '0')}s</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <AnimatePresence>
       <motion.div
-        initial={{ opacity: 0, y: -40 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -40 }}
-        transition={{ duration: 0.5, ease: 'easeOut' }}
-        className="w-full bg-gradient-to-r from-amber-950/90 via-slate-900/95 to-amber-950/90 border-b border-amber-500/30 text-amber-100 text-xs py-2 px-4 shadow-lg backdrop-blur-md relative z-[60]"
+        {...motionProps}
+        role="region"
+        aria-label="Ramadan announcement banner"
+        className={`w-full text-amber-100 text-xs py-2 px-3 sm:px-4 shadow-lg relative z-[60] ${containerStyle}`}
       >
-        <div className="container-custom flex flex-wrap items-center justify-between gap-3">
-          {/* Banner Message & Crescent Accent */}
-          <div className="flex items-center gap-2 font-medium">
-            <span className="p-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 animate-pulse">
-              <FiMoon size={13} />
-            </span>
-            <span className="tracking-wide text-amber-200">{bannerText}</span>
-            <FaStar className="text-amber-400/60 text-[10px] hidden sm:inline-block" />
-          </div>
-
-          {/* Countdown Timer Widget (If Enabled) */}
-          {profile?.ramadanTimerEnabled && timeLeft && (
-            <div className="flex items-center gap-2 font-mono text-[11px] bg-black/40 px-3 py-1 rounded-full border border-amber-500/30 text-amber-300">
-              <FiClock size={12} className="text-amber-400" />
-              <span className="text-amber-200/80 hidden xs:inline">Countdown:</span>
-              <div className="flex items-center gap-1.5">
-                <span className="font-bold">{timeLeft.days}d</span>:
-                <span className="font-bold">{String(timeLeft.hours).padStart(2, '0')}h</span>:
-                <span className="font-bold">{String(timeLeft.minutes).padStart(2, '0')}m</span>:
-                <span className="font-bold text-amber-400">{String(timeLeft.seconds).padStart(2, '0')}s</span>
-              </div>
-            </div>
-          )}
-        </div>
+        {content}
       </motion.div>
     </AnimatePresence>
   );

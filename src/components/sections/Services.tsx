@@ -1,15 +1,24 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import {
   FiLayers,
   FiArrowRight,
   FiCheck,
   FiAlertCircle,
+  FiClock,
+  FiTag,
+  FiSend,
+  FiUserCheck,
 } from 'react-icons/fi';
+import { Link } from 'react-router-dom';
 import { useScrollReveal, useApi } from '../../hooks';
 import { servicesApi } from '../../api';
 import { Service } from '../../types';
 import { DynamicIcon } from '../../utils/icons';
+import { useLocalized } from '../../utils/localized';
+import ServiceRequestModal from '../services/ServiceRequestModal';
+import { useCustomerAuthStore } from '../../store';
 
 const SERVICE_STYLES = [
   { accentColor: 'text-sky-400', glowBg: 'bg-sky-500/10', borderColor: 'hover:border-sky-500/40' },
@@ -23,8 +32,14 @@ const SERVICE_STYLES = [
 ];
 
 export default function ServicesSection() {
+  const { t } = useTranslation();
+  const { loc } = useLocalized();
   const sectionRef = useScrollReveal({ stagger: 0.08 });
+  const { isCustomerAuthenticated } = useCustomerAuthStore();
+
   const { data: dbServices, loading, error } = useApi<Service[]>(() => servicesApi.getAll());
+  const [modalOpen, setModalOpen] = useState(false);
+  const [selectedService, setSelectedService] = useState<Service | null>(null);
 
   const services = useMemo(() => {
     if (!dbServices || !Array.isArray(dbServices)) return [];
@@ -35,20 +50,37 @@ export default function ServicesSection() {
       .map((s, idx) => {
         const style = SERVICE_STYLES[idx % SERVICE_STYLES.length];
         const num = String(idx + 1).padStart(2, '0');
+        const rawFeatures = loc(s, 'features');
+        const features = Array.isArray(rawFeatures)
+          ? rawFeatures
+          : Array.isArray(s.features)
+          ? s.features
+          : [];
+
         return {
+          raw: s,
           id: s.id,
           number: num,
-          title: s.title,
-          badge: s.badge || 'Engineering',
-          description: s.description,
+          title: loc(s, 'title'),
+          badge: loc(s, 'badge') || s.category || 'Engineering',
+          description: loc(s, 'description'),
           iconName: s.icon || 'FiLayers',
+          price: s.price,
+          currency: s.currency || 'USD',
+          duration: s.duration,
+          technologies: s.technologies || [],
           accentColor: style.accentColor,
           glowBg: style.glowBg,
           borderColor: style.borderColor,
-          features: Array.isArray(s.features) ? s.features : [],
+          features,
         };
       });
-  }, [dbServices]);
+  }, [dbServices, loc]);
+
+  const handleOpenRequest = (service?: Service) => {
+    setSelectedService(service || null);
+    setModalOpen(true);
+  };
 
   return (
     <section id="services" className="section-padding relative overflow-hidden">
@@ -60,18 +92,39 @@ export default function ServicesSection() {
 
       <div className="container-custom relative z-10" ref={sectionRef as any}>
         {/* Section Header */}
-        <div className="mb-16 text-center" data-reveal>
+        <div className="mb-14 text-center" data-reveal>
           <span className="font-mono text-sm text-brand-500 flex items-center justify-center gap-2 mb-3">
             <span className="w-6 h-px bg-brand-500" />
-            What I Deliver
+            {t('services.tagline', 'Client Services & Solutions')}
             <span className="w-6 h-px bg-brand-500" />
           </span>
           <h2 className="font-display font-bold text-4xl sm:text-5xl text-[var(--text-primary)]">
-            High-Impact <span className="gradient-text">Engineering Services</span>
+            {t('services.titlePrefix', 'High-Impact')}{' '}
+            <span className="gradient-text">{t('services.titleHighlight', 'Engineering & Development')}</span>
           </h2>
           <p className="text-[var(--text-secondary)] mt-4 max-w-2xl mx-auto text-base sm:text-lg">
-            Specialized solutions spanning full-stack web engineering, resilient backend systems, and proactive cybersecurity.
+            {t('services.subtitle', 'Professional full-stack web applications, robust backend architectures, APIs, and modern dashboards tailored to scale.')}
           </p>
+
+          {/* Quick Client Portal Link if logged in */}
+          <div className="mt-6 flex items-center justify-center gap-4">
+            {isCustomerAuthenticated ? (
+              <Link
+                to="/client/dashboard"
+                className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3.5 py-1.5 rounded-full hover:bg-emerald-500/20 transition-colors"
+              >
+                <FiUserCheck size={14} />
+                <span>Go to My Client Workspace</span>
+              </Link>
+            ) : (
+              <Link
+                to="/client/login"
+                className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[var(--text-secondary)] hover:text-brand-400 transition-colors"
+              >
+                <span>Already a client? Log in to your project portal &rarr;</span>
+              </Link>
+            )}
+          </div>
         </div>
 
         {/* Loading Skeleton */}
@@ -80,7 +133,7 @@ export default function ServicesSection() {
             {[...Array(4)].map((_, i) => (
               <div
                 key={i}
-                className="glass-light rounded-2xl p-6 border border-[var(--border)] flex flex-col justify-between h-72 animate-pulse"
+                className="glass-light rounded-2xl p-6 border border-[var(--border)] flex flex-col justify-between h-80 animate-pulse"
               >
                 <div>
                   <div className="flex items-center justify-between mb-5">
@@ -106,10 +159,10 @@ export default function ServicesSection() {
           <div className="glass-light rounded-2xl p-8 border border-[var(--border)] text-center max-w-md mx-auto my-8">
             <FiAlertCircle size={36} className="text-accent-rose mx-auto mb-3" />
             <h3 className="font-display font-semibold text-lg text-[var(--text-primary)] mb-1">
-              Unable to Load Services
+              {t('services.errorTitle', 'Unable to Load Services')}
             </h3>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-              Please check your internet connection or try refreshing the page.
+              {t('services.errorDesc', 'Please check your internet connection or try refreshing the page.')}
             </p>
           </div>
         )}
@@ -119,11 +172,18 @@ export default function ServicesSection() {
           <div className="glass-light rounded-2xl p-12 border border-[var(--border)] text-center max-w-lg mx-auto my-8">
             <FiLayers size={40} className="text-brand-500/40 mx-auto mb-4" />
             <h3 className="font-display font-semibold text-xl text-[var(--text-primary)] mb-2">
-              No Services Published Yet
+              {t('services.emptyTitle', 'Custom Engineering Solutions')}
             </h3>
-            <p className="text-sm text-[var(--text-secondary)]">
-              Services will appear here once published from the admin dashboard.
+            <p className="text-sm text-[var(--text-secondary)] mb-6">
+              Full-stack software development, custom APIs, automated workflows, and high-performance web systems.
             </p>
+            <button
+              onClick={() => handleOpenRequest()}
+              className="btn-primary inline-flex items-center gap-2"
+            >
+              <span>Request a Custom Project</span>
+              <FiArrowRight size={15} />
+            </button>
           </div>
         )}
 
@@ -138,7 +198,7 @@ export default function ServicesSection() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: idx * 0.06 }}
-                className={`glass-light rounded-2xl p-6 border border-[var(--border)] ${service.borderColor} transition-all duration-300 card-hover flex flex-col justify-between group`}
+                className={`glass-light rounded-2xl p-6 border border-[var(--border)] ${service.borderColor} transition-all duration-300 card-hover flex flex-col justify-between group relative overflow-hidden`}
               >
                 <div>
                   {/* Top Bar: Icon & Number Badge */}
@@ -163,25 +223,55 @@ export default function ServicesSection() {
                     </h3>
                   </div>
 
+                  {/* Pricing / Duration pill if available */}
+                  {(service.price !== undefined && service.price !== null || service.duration) && (
+                    <div className="flex items-center flex-wrap gap-2 mb-3 text-xs">
+                      {service.price !== undefined && service.price !== null && (
+                        <span className="inline-flex items-center gap-1 text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded font-mono font-semibold">
+                          <FiTag size={11} />
+                          <span>From ${service.price}</span>
+                        </span>
+                      )}
+                      {service.duration && (
+                        <span className="inline-flex items-center gap-1 text-[var(--text-secondary)] bg-white/5 px-2 py-0.5 rounded">
+                          <FiClock size={11} />
+                          <span>{service.duration}</span>
+                        </span>
+                      )}
+                    </div>
+                  )}
+
                   {/* Description */}
-                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed mb-5">
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed mb-4">
                     {service.description}
                   </p>
                 </div>
 
-                {/* Features list */}
-                {service.features.length > 0 && (
-                  <div className="pt-4 border-t border-[var(--border)]/60">
-                    <ul className="space-y-2">
-                      {service.features.map((feat) => (
-                        <li key={feat} className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-                          <FiCheck className="text-brand-500 shrink-0" size={13} />
-                          <span className="truncate">{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                <div>
+                  {/* Features list */}
+                  {service.features.length > 0 && (
+                    <div className="pt-3 pb-4 border-t border-[var(--border)]/60">
+                      <ul className="space-y-1.5">
+                        {service.features.slice(0, 4).map((feat) => (
+                          <li key={feat} className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                            <FiCheck className="text-brand-500 shrink-0" size={12} />
+                            <span className="truncate">{feat}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Request Button */}
+                  <button
+                    type="button"
+                    onClick={() => handleOpenRequest(service.raw)}
+                    className="w-full py-2.5 px-3 rounded-xl text-xs font-semibold bg-brand-500/10 hover:bg-brand-500 text-brand-400 hover:text-white border border-brand-500/20 hover:border-brand-500 transition-all duration-300 flex items-center justify-center gap-2 group/btn"
+                  >
+                    <span>Request This Service</span>
+                    <FiArrowRight size={13} className="group-hover/btn:translate-x-0.5 transition-transform" />
+                  </button>
+                </div>
               </motion.div>
             ))}
           </div>
@@ -191,22 +281,29 @@ export default function ServicesSection() {
         <div data-reveal className="mt-14 glass-light rounded-2xl p-6 sm:p-8 border border-[var(--border)] flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-left">
           <div>
             <h4 className="font-display font-bold text-lg sm:text-xl text-[var(--text-primary)]">
-              Need a tailored engineering or security solution?
+              {t('projectDetails.ctaTitle', 'Have a custom system architecture or web application in mind?')}
             </h4>
             <p className="text-sm text-[var(--text-secondary)] mt-1">
-              Available for full-time roles, contract engineering, and cybersecurity assessments.
+              Submit your request to receive a scoped milestone proposal, dedicated workspace, and real-time project tracking.
             </p>
           </div>
           <button
-            onClick={() => document.querySelector('#contact')?.scrollIntoView({ behavior: 'smooth' })}
+            onClick={() => handleOpenRequest()}
             className="btn-primary shrink-0 flex items-center gap-2 shadow-brand"
           >
-            <span>Discuss Your Project</span>
-            <FiArrowRight size={15} />
+            <FiSend size={15} />
+            <span>Request Custom Project</span>
           </button>
         </div>
       </div>
+
+      {/* Service Request Modal */}
+      <ServiceRequestModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        service={selectedService}
+        servicesList={dbServices || []}
+      />
     </section>
   );
 }
-

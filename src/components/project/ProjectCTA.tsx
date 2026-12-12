@@ -1,8 +1,11 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { FiMail, FiMessageSquare } from 'react-icons/fi';
 
 export const ProjectCTA: React.FC = () => {
+  const { t } = useTranslation();
+
   return (
     <motion.section
       initial={{ opacity: 0, y: 30 }}
@@ -22,11 +25,11 @@ export const ProjectCTA: React.FC = () => {
           </div>
 
           <h2 className="font-display font-bold text-3xl sm:text-4xl lg:text-5xl leading-tight mb-4">
-            Interested in Working Together?
+            {t('projectDetails.ctaTitle', 'Interested in Working Together?')}
           </h2>
 
           <p className="text-brand-100 text-base sm:text-lg leading-relaxed mb-8">
-            Have a project in mind or want to collaborate on something amazing? Let's turn your vision into reality.
+            {t('projectDetails.ctaDesc', "Have a project in mind or want to collaborate on something amazing? Let's turn your vision into reality.")}
           </p>
 
           <a
@@ -34,7 +37,7 @@ export const ProjectCTA: React.FC = () => {
             className="btn-primary inline-flex items-center gap-2 px-8 py-4 rounded-2xl text-base shadow-brand hover:scale-105 transition-all"
           >
             <FiMail className="w-5 h-5" />
-            <span>Get in Touch</span>
+            <span>{t('contact.tagline', 'Get in Touch')}</span>
           </a>
         </div>
       </div>

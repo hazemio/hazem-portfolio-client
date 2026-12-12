@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import {
   SiReact,
   SiTypescript,
@@ -55,12 +56,22 @@ const getTechIcon = (name: string) => {
 };
 
 export const ProjectTech: React.FC<ProjectTechProps> = ({ project }) => {
-  const techList =
+  const { t } = useTranslation();
+  const rawList =
     Array.isArray(project.technologies) && project.technologies.length > 0
       ? project.technologies
       : Array.isArray(project.tags) && project.tags.length > 0
       ? project.tags
       : [];
+
+  // Deduplicate case-insensitively while preserving original casing
+  const seen = new Set<string>();
+  const techList = rawList.filter((tech) => {
+    const lower = String(tech).trim().toLowerCase();
+    if (!lower || seen.has(lower)) return false;
+    seen.add(lower);
+    return true;
+  });
 
   if (techList.length === 0) return null;
 
@@ -79,10 +90,10 @@ export const ProjectTech: React.FC<ProjectTechProps> = ({ project }) => {
           </div>
           <div>
             <h2 className="font-display font-bold text-2xl sm:text-3xl text-[var(--text-primary)]">
-              Technologies & <span className="gradient-text">Tools</span>
+              {t('projectDetails.techStack', 'Technologies & Tools')}
             </h2>
             <p className="text-xs sm:text-sm text-[var(--text-muted)] font-mono mt-0.5">
-              Tech Stack Used to Build This Project
+              {t('skills.subtitle', 'Tech Stack Used to Build This Project')}
             </p>
           </div>
         </div>
@@ -91,7 +102,7 @@ export const ProjectTech: React.FC<ProjectTechProps> = ({ project }) => {
         <div className="flex flex-wrap gap-3">
           {techList.map((tech, index) => (
             <motion.div
-              key={tech}
+              key={`${tech}-${index}`}
               initial={{ opacity: 0, scale: 0.8 }}
               whileInView={{ opacity: 1, scale: 1 }}
               viewport={{ once: true }}

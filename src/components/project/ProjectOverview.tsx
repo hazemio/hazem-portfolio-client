@@ -1,14 +1,18 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { FiCheckCircle, FiCompass, FiTarget, FiZap } from 'react-icons/fi';
 import { Project } from '../../types';
+import { useLocalized } from '../../utils/localized';
 
 interface ProjectOverviewProps {
   project: Project;
 }
 
 export const ProjectOverview: React.FC<ProjectOverviewProps> = ({ project }) => {
-  const content = project.detailedContent || project.description;
+  const { t } = useTranslation();
+  const { loc } = useLocalized();
+  const content = (loc(project, 'detailedContent') || loc(project, 'description') || '') as string;
 
   // Split paragraphs by linebreaks or double linebreaks
   const paragraphs = content
@@ -34,10 +38,10 @@ export const ProjectOverview: React.FC<ProjectOverviewProps> = ({ project }) => 
           </div>
           <div>
             <h2 className="font-display font-bold text-2xl sm:text-3xl text-[var(--text-primary)]">
-              Project <span className="gradient-text">Overview</span>
+              {t('projectDetails.overview', 'Project Overview')}
             </h2>
             <p className="text-xs sm:text-sm text-[var(--text-muted)] font-mono mt-0.5">
-              Detailed Architecture & Objectives
+              {t('projectDetails.architecture', 'Detailed Architecture & Objectives')}
             </p>
           </div>
         </div>

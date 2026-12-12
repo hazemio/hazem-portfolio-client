@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import {
   FiServer,
   FiDatabase,
@@ -45,6 +46,7 @@ import { Skill } from '../../types';
 import { DynamicIcon } from '../../utils/icons';
 
 interface SkillItem {
+  id?: string;
   name: string;
   icon?: React.ComponentType<{ size?: number; className?: string; style?: React.CSSProperties }>;
   iconName?: string;
@@ -190,8 +192,31 @@ const BASE_CATEGORIES: CategoryDefinition[] = [
 ];
 
 export default function SkillsSection() {
+  const { t } = useTranslation();
   const sectionRef = useScrollReveal({ stagger: 0.1 });
   const { data: dbSkills } = useApi<Skill[]>(() => skillsApi.getAll());
+
+  const getCatTitle = (cat: CategoryDefinition) => {
+    switch (cat.id) {
+      case 'frontend': return t('skills.catFrontend');
+      case 'backend': return t('skills.catBackend');
+      case 'database': return t('skills.catDatabase');
+      case 'cloud': return t('skills.catDevops');
+      case 'cybersecurity': return t('skills.catCyber');
+      default: return cat.name;
+    }
+  };
+
+  const getCatDesc = (cat: CategoryDefinition) => {
+    switch (cat.id) {
+      case 'frontend': return t('skills.catFrontendDesc');
+      case 'backend': return t('skills.catBackendDesc');
+      case 'database': return t('skills.catDatabaseDesc');
+      case 'cloud': return t('skills.catDevopsDesc');
+      case 'cybersecurity': return t('skills.catCyberDesc');
+      default: return cat.description;
+    }
+  };
 
   // Dynamically assemble categories based on database skills, falling back cleanly to defaults
   const categories: CategoryDefinition[] = useMemo(() => {
@@ -211,9 +236,21 @@ export default function SkillsSection() {
         .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
       if (dbMatches.length > 0) {
+        // Deduplicate skills by lowercase name within the category
+        const seenNames = new Set<string>();
+        const uniqueMatches: Skill[] = [];
+        for (const s of dbMatches) {
+          const key = s.name.trim().toLowerCase();
+          if (!seenNames.has(key)) {
+            seenNames.add(key);
+            uniqueMatches.push(s);
+          }
+        }
+
         return {
           ...cat,
-          skills: dbMatches.map((s) => ({
+          skills: uniqueMatches.map((s) => ({
+            id: s.id,
             name: s.name,
             iconName: s.icon || s.iconName,
             color: SKILL_COLORS[s.name.toLowerCase()] || '#A78BFA',
@@ -238,6 +275,17 @@ export default function SkillsSection() {
     });
 
     customCategoriesMap.forEach((skills, catName) => {
+      // Deduplicate custom category skills
+      const seenNames = new Set<string>();
+      const uniqueSkills: Skill[] = [];
+      for (const s of skills.sort((a, b) => (a.order ?? 0) - (b.order ?? 0))) {
+        const key = s.name.trim().toLowerCase();
+        if (!seenNames.has(key)) {
+          seenNames.add(key);
+          uniqueSkills.push(s);
+        }
+      }
+
       updated.push({
         id: catName.toLowerCase().replace(/[^a-z0-9]/g, '-'),
         name: catName,
@@ -246,13 +294,12 @@ export default function SkillsSection() {
         glowBg: 'bg-purple-500/10',
         borderColor: 'hover:border-purple-500/40',
         icon: FiTerminal,
-        skills: skills
-          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-          .map((s) => ({
-            name: s.name,
-            iconName: s.icon || s.iconName,
-            color: SKILL_COLORS[s.name.toLowerCase()] || '#A78BFA',
-          })),
+        skills: uniqueSkills.map((s) => ({
+          id: s.id,
+          name: s.name,
+          iconName: s.icon || s.iconName,
+          color: SKILL_COLORS[s.name.toLowerCase()] || '#A78BFA',
+        })),
       });
     });
 
@@ -269,17 +316,17 @@ export default function SkillsSection() {
 
       <div className="container-custom" ref={sectionRef as any}>
         {/* Section Header */}
-        <div className="mb-16 text-center" data-reveal>
+        <div className="mb-12 sm:mb-16 text-center" data-reveal>
           <span className="font-mono text-sm text-brand-500 flex items-center justify-center gap-2 mb-3">
             <span className="w-6 h-px bg-brand-500" />
-            Technical Expertise
+            {t('skills.tagline')}
             <span className="w-6 h-px bg-brand-500" />
           </span>
-          <h2 className="font-display font-bold text-4xl sm:text-5xl text-[var(--text-primary)]">
-            Core <span className="gradient-text">Skills &amp; Technologies</span>
+          <h2 className="font-display font-bold text-3xl xs:text-4xl sm:text-5xl text-[var(--text-primary)] leading-tight">
+            {t('skills.titlePrefix')} <span className="gradient-text">{t('skills.titleHighlight')}</span>
           </h2>
-          <p className="text-[var(--text-secondary)] mt-4 max-w-2xl mx-auto text-base sm:text-lg">
-            A comprehensive, battle-tested stack combining full-stack engineering with cybersecurity rigor.
+          <p className="text-[var(--text-secondary)] mt-4 max-w-2xl mx-auto text-sm sm:text-base lg:text-lg">
+            {t('skills.subtitle')}
           </p>
         </div>
 
@@ -297,21 +344,21 @@ export default function SkillsSection() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: idx * 0.08 }}
-                className={`glass-light rounded-2xl p-6 sm:p-7 border border-[var(--border)] ${cat.borderColor} transition-all duration-300 card-hover flex flex-col justify-between group ${
+                className={`glass-light rounded-2xl p-5 sm:p-7 border border-[var(--border)] ${cat.borderColor} transition-all duration-300 card-hover flex flex-col justify-between group ${
                   isCyber ? 'md:col-span-2 lg:col-span-2' : ''
                 }`}
               >
                 <div>
                   {/* Category Header */}
-                  <div className="flex items-start justify-between gap-4 mb-4">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-11 h-11 rounded-xl ${cat.glowBg} flex items-center justify-center border border-white/5`}>
-                        <HeaderIcon size={22} className="text-[var(--text-primary)]" />
+                  <div className="flex items-start justify-between gap-3 sm:gap-4 mb-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl ${cat.glowBg} flex items-center justify-center border border-white/5 shrink-0`}>
+                        <HeaderIcon size={20} className="text-[var(--text-primary)]" />
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-display font-bold text-lg text-[var(--text-primary)]">
-                            {cat.name}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-display font-bold text-base sm:text-lg text-[var(--text-primary)]">
+                            {getCatTitle(cat)}
                           </h3>
                           {cat.badge && (
                             <span className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30">
@@ -320,13 +367,13 @@ export default function SkillsSection() {
                           )}
                         </div>
                         <p className="text-xs text-[var(--text-muted)] mt-0.5 line-clamp-1">
-                          {cat.description}
+                          {getCatDesc(cat)}
                         </p>
                       </div>
                     </div>
 
                     <span className="text-xs font-mono font-medium text-[var(--text-muted)] bg-[var(--bg-overlay)] px-2.5 py-1 rounded-full border border-[var(--border)] shrink-0">
-                      {cat.skills.length} skills
+                      {cat.skills.length} {t('skills.skillsCount')}
                     </span>
                   </div>
 
@@ -340,7 +387,7 @@ export default function SkillsSection() {
 
                       return (
                         <div
-                          key={skill.name}
+                          key={skill.id ? `skill-${skill.id}` : `${cat.id}-${skill.name}`}
                           className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--bg-overlay)] border border-[var(--border)] hover:border-brand-500/40 hover:bg-brand-500/5 transition-all duration-200 group/pill cursor-default"
                         >
                           {IconComponent ? (

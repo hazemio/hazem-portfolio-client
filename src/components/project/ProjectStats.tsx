@@ -1,11 +1,12 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import {
   FiCheckCircle,
   FiStar,
   FiLayers,
-  FiHash,
   FiActivity,
+  FiHash,
 } from 'react-icons/fi';
 import { Project } from '../../types';
 
@@ -14,6 +15,7 @@ interface ProjectStatsProps {
 }
 
 export const ProjectStats: React.FC<ProjectStatsProps> = ({ project }) => {
+  const { t } = useTranslation();
   const techCount = Array.isArray(project.technologies)
     ? project.technologies.length
     : Array.isArray(project.tags)
@@ -22,26 +24,26 @@ export const ProjectStats: React.FC<ProjectStatsProps> = ({ project }) => {
 
   const stats = [
     {
-      label: 'Status',
-      value: 'Completed',
+      label: t('projectStats.status', 'Status'),
+      value: t('projectStats.completed', 'Completed'),
       icon: <FiCheckCircle className="w-5 h-5 text-emerald-500" />,
       color: 'text-emerald-500',
     },
     {
-      label: 'Featured',
-      value: project.featured ? 'Featured Project' : 'Standard Project',
+      label: t('projects.featured', 'Featured'),
+      value: project.featured ? t('projects.featuredBadge', 'Featured Project') : t('projects.standardBadge', 'Standard Project'),
       icon: <FiStar className="w-5 h-5 text-amber-400" />,
       color: project.featured ? 'text-amber-400' : 'text-[var(--text-secondary)]',
     },
     {
-      label: 'Tech Stack',
-      value: `${techCount} Technologies`,
+      label: t('projectDetails.techStack', 'Tech Stack'),
+      value: `${techCount} ${t('skills.skillsCount', 'Technologies')}`,
       icon: <FiLayers className="w-5 h-5 text-brand-500" />,
       color: 'text-brand-500',
     },
     {
-      label: 'Display Order',
-      value: `Order #${project.order ?? 0}`,
+      label: t('projectStats.order', 'Display Order'),
+      value: `#${project.order ?? 0}`,
       icon: <FiActivity className="w-5 h-5 text-accent-cyan" />,
       color: 'text-accent-cyan',
     },

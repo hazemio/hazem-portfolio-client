@@ -1,9 +1,11 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { FiArrowRight, FiExternalLink, FiStar, FiGrid } from 'react-icons/fi';
 import { useRelatedProjects } from '../../hooks';
 import { Project } from '../../types';
+import { useLocalized } from '../../utils/localized';
 
 interface RelatedProjectsProps {
   currentProjectId: string;
@@ -12,6 +14,8 @@ interface RelatedProjectsProps {
 export const RelatedProjects: React.FC<RelatedProjectsProps> = ({
   currentProjectId,
 }) => {
+  const { t } = useTranslation();
+  const { loc } = useLocalized();
   const { relatedProjects, loading } = useRelatedProjects(currentProjectId);
 
   if (loading || relatedProjects.length === 0) return null;
@@ -31,10 +35,10 @@ export const RelatedProjects: React.FC<RelatedProjectsProps> = ({
           </div>
           <div>
             <h2 className="font-display font-bold text-2xl sm:text-3xl text-[var(--text-primary)]">
-              More <span className="gradient-text">Projects</span>
+              {t('projectDetails.related', 'More Projects')}
             </h2>
             <p className="text-xs sm:text-sm text-[var(--text-muted)] font-mono mt-0.5">
-              Explore Related Work
+              {t('projects.subtitle', 'Explore Related Work')}
             </p>
           </div>
         </div>
@@ -43,13 +47,16 @@ export const RelatedProjects: React.FC<RelatedProjectsProps> = ({
           to="/#projects"
           className="btn-ghost text-sm font-semibold flex items-center gap-2 text-brand-500 hover:translate-x-1 transition-transform"
         >
-          <span>View All</span>
+          <span>{t('projects.all', 'View All')}</span>
           <FiArrowRight className="w-4 h-4" />
         </Link>
       </div>
 
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {relatedProjects.map((project: Project, index: number) => (
+        {relatedProjects.map((project: Project, index: number) => {
+          const title = loc(project, 'title');
+          const description = loc(project, 'description');
+          return (
           <motion.div
             key={project.id}
             initial={{ opacity: 0, y: 20 }}
@@ -64,14 +71,14 @@ export const RelatedProjects: React.FC<RelatedProjectsProps> = ({
                 {project.imageUrl ? (
                   <img
                     src={project.imageUrl}
-                    alt={project.title}
+                    alt={title}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     loading="lazy"
                   />
                 ) : (
                   <div className="w-full h-full bg-gradient-to-br from-brand-600/20 to-accent-violet/20 flex items-center justify-center">
                     <span className="font-display font-bold text-4xl text-brand-500/30">
-                      {project.title[0]}
+                      {title[0]}
                     </span>
                   </div>
                 )}
@@ -79,7 +86,7 @@ export const RelatedProjects: React.FC<RelatedProjectsProps> = ({
                 {project.featured && (
                   <div className="absolute top-3 left-3 flex items-center gap-1 bg-brand-500/90 text-white text-xs font-semibold px-2.5 py-1 rounded-full backdrop-blur-sm">
                     <FiStar size={11} />
-                    <span>Featured</span>
+                    <span>{t('projects.featured', 'Featured')}</span>
                   </div>
                 )}
               </div>
@@ -87,10 +94,10 @@ export const RelatedProjects: React.FC<RelatedProjectsProps> = ({
               {/* Card Details */}
               <div className="p-5">
                 <h3 className="font-display font-bold text-lg text-[var(--text-primary)] mb-2 group-hover:text-brand-500 transition-colors">
-                  {project.title}
+                  {title}
                 </h3>
                 <p className="text-[var(--text-secondary)] text-sm line-clamp-2 leading-relaxed mb-4">
-                  {project.description}
+                  {description}
                 </p>
               </div>
             </div>
@@ -101,12 +108,13 @@ export const RelatedProjects: React.FC<RelatedProjectsProps> = ({
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                 className="w-full btn-outline flex items-center justify-center gap-2 py-2 text-sm rounded-xl"
               >
-                <span>View Details</span>
+                <span>{t('projects.details', 'View Details')}</span>
                 <FiExternalLink className="w-3.5 h-3.5" />
               </Link>
             </div>
           </motion.div>
-        ))}
+        );
+      })}
       </div>
     </motion.section>
   );

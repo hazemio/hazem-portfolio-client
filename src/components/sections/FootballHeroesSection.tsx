@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useApi } from '../../hooks';
 import { profileApi } from '../../api';
 import { Profile } from '../../types';
@@ -19,6 +20,7 @@ function getEmbeddableYoutubeUrl(url?: string): string | null {
 }
 
 export default function FootballHeroesSection() {
+  const { t } = useTranslation();
   const { data: profile, loading } = useApi<Profile>(() => profileApi.get());
 
   if (loading || !profile) return null;
@@ -60,7 +62,7 @@ export default function FootballHeroesSection() {
             className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass-light border border-brand-500/30 text-brand-500 font-mono text-xs font-semibold mb-4 shadow-sm"
           >
             <FaFutbol className="animate-spin-slow text-accent-cyan text-sm" />
-            <span>Football Heroes • أبطال الكرة</span>
+            <span>{t('football.badge', 'Football Heroes • أبطال الكرة')}</span>
             <FaTrophy className="text-amber-400 text-xs" />
           </motion.div>
 
@@ -71,7 +73,7 @@ export default function FootballHeroesSection() {
             transition={{ duration: 0.6, delay: 0.1 }}
             className="font-display font-bold text-3xl sm:text-4xl md:text-5xl text-[var(--text-primary)]"
           >
-            Passion, Skill & <span className="gradient-text">Energy</span>
+            {t('football.titlePrefix', 'Passion, Skill &')} <span className="gradient-text">{t('football.titleHighlight', 'Energy')}</span>
           </motion.h2>
 
           <motion.p
@@ -81,7 +83,7 @@ export default function FootballHeroesSection() {
             transition={{ duration: 0.6, delay: 0.2 }}
             className="text-[var(--text-secondary)] mt-3 text-base sm:text-lg"
           >
-            Unleashing team spirit and youthful determination on and off the field.
+            {t('football.subtitle', 'Unleashing team spirit and youthful determination on and off the field.')}
           </motion.p>
         </div>
 
@@ -95,10 +97,10 @@ export default function FootballHeroesSection() {
         >
           {/* Subtle playful corner badges */}
           <div className="absolute -top-3 -left-3 z-20 hidden sm:flex items-center gap-1 bg-amber-400 text-slate-900 font-extrabold text-xs px-3 py-1 rounded-full shadow-lg transform -rotate-6">
-            <FaStar size={12} /> Featured Match
+            <FaStar size={12} /> {t('football.featured', 'Featured Match')}
           </div>
           <div className="absolute -bottom-3 -right-3 z-20 hidden sm:flex items-center gap-1 bg-brand-500 text-white font-extrabold text-xs px-3 py-1 rounded-full shadow-lg transform rotate-6">
-            <FaFutbol size={12} /> Play Highlights
+            <FaFutbol size={12} /> {t('football.highlights', 'Play Highlights')}
           </div>
 
           <div className="glass-light rounded-3xl p-3 sm:p-5 border border-brand-500/20 shadow-glass backdrop-blur-xl relative overflow-hidden">

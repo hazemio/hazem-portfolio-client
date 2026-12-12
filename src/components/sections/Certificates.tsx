@@ -1,8 +1,10 @@
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { FiAward, FiExternalLink, FiCalendar, FiShield, FiCheckCircle } from 'react-icons/fi';
 import { useScrollReveal, useApi } from '../../hooks';
 import { certificatesApi } from '../../api';
 import { Certificate } from '../../types';
+import { useLocalized } from '../../utils/localized';
 
 interface DisplayCredential {
   id: string;
@@ -17,6 +19,8 @@ interface DisplayCredential {
 const KEY_CREDENTIALS: DisplayCredential[] = [];
 
 export default function CertificatesSection() {
+  const { t } = useTranslation();
+  const { loc } = useLocalized();
   const sectionRef = useScrollReveal();
   const { data: dbCertificates, loading } = useApi<Certificate[]>(() => certificatesApi.getAll());
 
@@ -26,23 +30,17 @@ export default function CertificatesSection() {
       return KEY_CREDENTIALS;
     }
 
-    const keyTitles = new Set(KEY_CREDENTIALS.map((c) => c.title.toLowerCase()));
     const dbMapped: DisplayCredential[] = dbCertificates.map((c) => ({
       id: c.id,
-      title: c.title,
-      issuer: c.issuer,
+      title: loc(c, 'title'),
+      issuer: loc(c, 'issuer'),
       date: c.date,
-      category: 'Verified Credential',
+      category: t('certificates.verified', 'Verified Credential'),
       imageUrl: c.imageUrl,
       credentialUrl: c.credentialUrl,
     }));
 
-    // Add any key credentials that aren't already represented in DB
-    const missingKeys = KEY_CREDENTIALS.filter(
-      (k) => !dbCertificates.some((d) => d.title.toLowerCase().includes(k.id) || d.title.toLowerCase().includes(k.title.toLowerCase().slice(0, 15)))
-    );
-
-    return [...dbMapped, ...missingKeys];
+    return dbMapped;
   })();
 
   return (
@@ -54,14 +52,15 @@ export default function CertificatesSection() {
         <div className="mb-16 text-center" data-reveal>
           <span className="font-mono text-sm text-brand-500 flex items-center justify-center gap-2 mb-3">
             <span className="w-6 h-px bg-brand-500" />
-            Verified Credentials
+            {t('certificates.tagline', 'Verified Credentials')}
             <span className="w-6 h-px bg-brand-500" />
           </span>
           <h2 className="font-display font-bold text-4xl sm:text-5xl text-[var(--text-primary)]">
-            Certificates &amp; <span className="gradient-text">Specializations</span>
+            {t('certificates.titlePrefix', 'Certificates &')}{' '}
+            <span className="gradient-text">{t('certificates.titleHighlight', 'Specializations')}</span>
           </h2>
           <p className="text-[var(--text-secondary)] mt-4 max-w-xl mx-auto text-base sm:text-lg">
-            Professional certifications and accredited cybersecurity and engineering training.
+            {t('certificates.subtitle', 'Professional certifications and accredited cybersecurity and engineering training.')}
           </p>
         </div>
 
@@ -135,7 +134,7 @@ export default function CertificatesSection() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-xs font-semibold text-brand-400 hover:text-brand-300 hover:underline"
                     >
-                      <span>Verify</span>
+                      <span>{t('certificates.viewCredential', 'Verify')}</span>
                       <FiExternalLink size={12} />
                     </a>
                   )}

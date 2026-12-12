@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { FiExternalLink, FiGithub, FiYoutube, FiLink } from 'react-icons/fi';
 import { Project } from '../../types';
 
@@ -8,36 +9,37 @@ interface ProjectLinksProps {
 }
 
 export const ProjectLinks: React.FC<ProjectLinksProps> = ({ project }) => {
+  const { t } = useTranslation();
   const demoUrl = project.demoUrl || project.liveUrl;
 
   const links = [
     demoUrl
       ? {
-          title: 'Live Application',
-          description: 'Experience the deployed live application interactive demo.',
+          title: t('projectDetails.liveSite', 'Live Application'),
+          description: t('projectDetails.liveSiteDesc', 'Experience the deployed live application interactive demo.'),
           url: demoUrl,
           icon: <FiExternalLink className="w-6 h-6 text-brand-500" />,
-          buttonText: 'Open Live Demo',
+          buttonText: t('projects.liveDemo', 'Open Live Demo'),
           color: 'hover:border-brand-500/50',
         }
       : null,
     project.githubUrl
       ? {
-          title: 'Source Code',
-          description: 'Explore the full repository, commit history, and codebase.',
+          title: t('projectDetails.github', 'Source Code'),
+          description: t('projectDetails.githubDesc', 'Explore the full repository, commit history, and codebase.'),
           url: project.githubUrl,
           icon: <FiGithub className="w-6 h-6 text-[var(--text-primary)]" />,
-          buttonText: 'View on GitHub',
+          buttonText: t('projects.code', 'View on GitHub'),
           color: 'hover:border-brand-500/50',
         }
       : null,
     project.youtubeUrl
       ? {
-          title: 'Video Demonstration',
-          description: 'Watch the full video walkthrough and feature overview.',
+          title: t('football.highlights', 'Video Demonstration'),
+          description: t('football.subtitle', 'Watch the full video walkthrough and feature overview.'),
           url: project.youtubeUrl,
           icon: <FiYoutube className="w-6 h-6 text-red-500" />,
-          buttonText: 'Watch Video',
+          buttonText: t('gallery.play', 'Watch Video'),
           color: 'hover:border-red-500/50',
         }
       : null,
@@ -59,10 +61,10 @@ export const ProjectLinks: React.FC<ProjectLinksProps> = ({ project }) => {
         </div>
         <div>
           <h2 className="font-display font-bold text-2xl sm:text-3xl text-[var(--text-primary)]">
-            Project <span className="gradient-text">Links</span>
+            {t('projectDetails.links', 'Project Links')}
           </h2>
           <p className="text-xs sm:text-sm text-[var(--text-muted)] font-mono mt-0.5">
-            External Resources & Repository
+            {t('projectDetails.externalResources', 'External Resources & Repository')}
           </p>
         </div>
       </div>
