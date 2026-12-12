@@ -16,7 +16,7 @@ import {
   FiSearch,
   FiRefreshCw,
 } from 'react-icons/fi';
-import toast from 'react-hot-toast';
+import { toast } from 'react-hot-toast';
 import { clientProjectsApi, chatApi, deliveriesApi } from '../../api';
 import { ClientProject, ChatMessage, ProjectMilestone } from '../../types';
 
