@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   FiSend,
-  FiPackage,
   FiCheck,
   FiX,
   FiPlus,
@@ -10,7 +9,7 @@ import {
   FiSearch,
   FiRefreshCw,
 } from 'react-icons/fi';
-import { toast } from 'react-hot-toast';
+import toast from 'react-hot-toast';
 import { clientProjectsApi, chatApi, deliveriesApi } from '../../api';
 import { ClientProject, ChatMessage, ProjectMilestone } from '../../types';
 
@@ -89,7 +88,7 @@ export default function AdminClientProjects() {
       const res = await clientProjectsApi.getAdminOne(id);
       const project: ClientProject = res.data?.data ?? res.data;
       setActiveProject(project);
-      setDeliveryFinalPrice(Number(project?.agreedPrice ?? 0));
+      setDeliveryFinalPrice(project?.agreedPrice ?? 0);
       setMessages(project?.conversation?.messages ?? []);
     } catch (err: any) {
       setSelectedProjectId(null);
@@ -794,7 +793,7 @@ export default function AdminClientProjects() {
                         >
                           <input
                             type="text"
-                            placeholder="Reply to client as Hazem Gamal..."
+                            placeholder="Reply to client..."
                             value={chatInput}
                             onChange={(e) => setChatInput(e.target.value)}
                             className="input-field flex-1 text-xs py-2"
@@ -870,7 +869,7 @@ export default function AdminClientProjects() {
                           </label>
                           <input
                             type="url"
-                            placeholder="https://client-production-app.vercel.app"
+                            placeholder="https://..."
                             value={deliveryLiveUrl}
                             onChange={(e) => setDeliveryLiveUrl(e.target.value)}
                             className="input-field w-full text-xs"
@@ -879,11 +878,11 @@ export default function AdminClientProjects() {
 
                         <div>
                           <label className="block text-[var(--text-muted)] mb-1">
-                            GitHub / Code Repository URL (Optional)
+                            Repository URL (Optional)
                           </label>
                           <input
                             type="url"
-                            placeholder="https://github.com/client-org/repo"
+                            placeholder="https://github.com/..."
                             value={deliveryRepoUrl}
                             onChange={(e) => setDeliveryRepoUrl(e.target.value)}
                             className="input-field w-full text-xs"
@@ -892,29 +891,24 @@ export default function AdminClientProjects() {
 
                         <div>
                           <label className="block text-[var(--text-muted)] mb-1">
-                            Delivery Notes, Release Summary & Instructions *
+                            Delivery Notes & Release Summary *
                           </label>
                           <textarea
                             rows={4}
                             required
-                            placeholder="Summarize the completed deliverables, credentials, or instructions for the client..."
+                            placeholder="Summarize deliverables, credentials handoff instructions, or deployment details..."
                             value={deliveryMessage}
                             onChange={(e) => setDeliveryMessage(e.target.value)}
-                            className="input-field w-full text-xs resize-none"
+                            className="input-field w-full text-xs"
                           />
                         </div>
 
                         <button
                           type="submit"
                           disabled={submittingDelivery}
-                          className="btn-primary w-full py-2.5 flex items-center justify-center gap-2 shadow-brand"
+                          className="btn-primary py-2 px-4 text-xs"
                         >
-                          {submittingDelivery ? (
-                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          ) : (
-                            <FiPackage size={15} />
-                          )}
-                          <span>Dispatch Official Delivery & Notify Client</span>
+                          {submittingDelivery ? 'Initiating Delivery...' : 'Initiate Delivery'}
                         </button>
                       </form>
                     )}
