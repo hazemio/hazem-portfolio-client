@@ -309,6 +309,7 @@ export const customerAuthApi = {
 };
 
 // ─── Client Projects & Requests ───────────────────────────────────────────────
+// ─── Client Projects & Requests ───────────────────────────────────────────────
 export const clientProjectsApi = {
   // Public / client request
   submitRequest: (data: {
@@ -322,33 +323,118 @@ export const clientProjectsApi = {
     budget?: string;
     preferredDeadline?: string;
     attachments?: string[];
-  }) => api.post('/service-requests', data),
+  }) =>
+    api.post('/service-requests', data),
+
 
   // Customer workspace
-  getMyProjects: () => api.get('/client/projects'),
-  getMyProject: (id: string) => api.get(`/client/projects/${id}`),
+  getMyProjects: async () => {
+    const res = await api.get('/client/projects');
+    return res.data;
+  },
+
+  getMyProject: async (id: string) => {
+    const res = await api.get(`/client/projects/${id}`);
+    return res.data;
+  },
+
 
   // Admin management
-  getAllRequestsAdmin: () => api.get('/admin/service-requests'),
-  updateRequestStatusAdmin: (id: string, status: string) =>
-    api.patch(`/admin/service-requests/${id}/status`, { status }),
-  getAllAdmin: (params?: { status?: string; search?: string }) =>
-    api.get('/admin/client-projects', { params }),
-  getAdminOne: (id: string) => api.get(`/admin/client-projects/${id}`),
-  createAdmin: (data: any) => api.post('/admin/client-projects', data),
-  updateAdmin: (id: string, data: any) =>
-    api.patch(`/admin/client-projects/${id}`, data),
+  getAllRequestsAdmin: async () => {
+    const res = await api.get('/admin/service-requests');
+    return res.data;
+  },
+
+  updateRequestStatusAdmin: async (id: string, status: string) => {
+    const res = await api.patch(
+      `/admin/service-requests/${id}/status`,
+      { status }
+    );
+
+    return res.data;
+  },
+
+
+  getAllAdmin: async (params?: {
+    status?: string;
+    search?: string;
+  }) => {
+    const res = await api.get('/admin/client-projects', {
+      params,
+    });
+
+    return res.data;
+  },
+
+
+  getAdminOne: async (id: string) => {
+    const res = await api.get(`/admin/client-projects/${id}`);
+
+    return res.data;
+  },
+
+
+  createAdmin: async (data: any) => {
+    const res = await api.post('/admin/client-projects', data);
+
+    return res.data;
+  },
+
+
+  updateAdmin: async (id: string, data: any) => {
+    const res = await api.patch(
+      `/admin/client-projects/${id}`,
+      data
+    );
+
+    return res.data;
+  },
+
 
   // Milestones
-  addMilestone: (projectId: string, data: any) =>
-    api.post(`/admin/client-projects/${projectId}/milestones`, data),
-  updateMilestone: (milestoneId: string, data: any) =>
-    api.patch(`/admin/milestones/${milestoneId}`, data),
-  deleteMilestone: (milestoneId: string) =>
-    api.delete(`/admin/milestones/${milestoneId}`),
+  addMilestone: async (
+    projectId: string,
+    data: any
+  ) => {
+    const res = await api.post(
+      `/admin/client-projects/${projectId}/milestones`,
+      data
+    );
+
+    return res.data;
+  },
+
+
+  updateMilestone: async (
+    milestoneId: string,
+    data: any
+  ) => {
+    const res = await api.patch(
+      `/admin/milestones/${milestoneId}`,
+      data
+    );
+
+    return res.data;
+  },
+
+
+  deleteMilestone: async (
+    milestoneId: string
+  ) => {
+    const res = await api.delete(
+      `/admin/milestones/${milestoneId}`
+    );
+
+    return res.data;
+  },
+
 
   // Customers
-  getCustomersAdmin: () => api.get('/admin/customers'),
+  getCustomersAdmin: async () => {
+    const res = await api.get('/admin/customers');
+
+    return res.data;
+  },
 };
 
 // ─── Project Chat ─────────────────────────────────────────────────────────────
