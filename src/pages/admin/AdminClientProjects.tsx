@@ -1,18 +1,12 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  FiFolder,
-  FiUser,
-  FiCreditCard,
   FiSend,
   FiPackage,
   FiCheck,
   FiX,
-  FiClock,
   FiPlus,
   FiTrash2,
-  FiExternalLink,
-  FiPaperclip,
   FiSearch,
   FiRefreshCw,
 } from 'react-icons/fi';
@@ -20,7 +14,14 @@ import { toast } from 'react-hot-toast';
 import { clientProjectsApi, chatApi, deliveriesApi } from '../../api';
 import { ClientProject, ChatMessage, ProjectMilestone } from '../../types';
 
-const STATUSES = ['NEW_REQUEST', 'IN_PROGRESS', 'REVIEW', 'AWAITING_PAYMENT', 'COMPLETED', 'CANCELLED'];
+const STATUSES = [
+  'NEW_REQUEST',
+  'IN_PROGRESS',
+  'REVIEW',
+  'AWAITING_PAYMENT',
+  'COMPLETED',
+  'CANCELLED',
+];
 
 export default function AdminClientProjects() {
   const [projects, setProjects] = useState<ClientProject[]>([]);
@@ -31,10 +32,14 @@ export default function AdminClientProjects() {
   // Selected project for drawer / modal
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [activeProject, setActiveProject] = useState<ClientProject | null>(null);
+  const [loadingDetails, setLoadingDetails] = useState(false);
   const [drawerTab, setDrawerTab] = useState<'details' | 'milestones' | 'chat' | 'delivery'>('details');
 
   // Chat in admin drawer
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const messagesRef = useRef<ChatMessage[]>([]);
+  messagesRef.current = messages;
+
   const [chatInput, setChatInput] = useState('');
   const [sendingMsg, setSendingMsg] = useState(false);
   const chatBottomRef = useRef<HTMLDivElement>(null);
@@ -52,38 +57,52 @@ export default function AdminClientProjects() {
   const [submittingDelivery, setSubmittingDelivery] = useState(false);
 
   // 1. Fetch Projects
-  const fetchProjects = async () => {
+  const fetchProjects = useCallback(async () => {
     try {
       setLoading(true);
       const res = await clientProjectsApi.getAllAdmin({
         status: statusFilter || undefined,
-        search: search || undefined,
+        search: search.trim() || undefined,
       });
-      setProjects(res.data || []);
-    } catch (err) {
+      const list = Array.isArray(res.data) ? res.data : (res.data?.data ?? []);
+      setProjects(list);
+    } catch {
       toast.error('Failed to load client projects');
     } finally {
       setLoading(false);
     }
-  };
+  }, [statusFilter, search]);
 
   useEffect(() => {
     fetchProjects();
-  }, [statusFilter]);
+  }, [fetchProjects]);
 
   // 2. Open Project Workspace Drawer
   const openProjectDrawer = async (id: string) => {
     setSelectedProjectId(id);
+    setActiveProject(null);
+    setMessages([]);
+    setDrawerTab('details');
+    setLoadingDetails(true);
+
     try {
       const res = await clientProjectsApi.getAdminOne(id);
-      setActiveProject(res.data);
-      setDeliveryFinalPrice(res.data.agreedPrice || 0);
-      if (res.data.conversation?.messages) {
-        setMessages(res.data.conversation.messages);
-      }
-    } catch {
-      toast.error('Failed to load project details');
+      const project: ClientProject = res.data?.data ?? res.data;
+      setActiveProject(project);
+      setDeliveryFinalPrice(Number(project?.agreedPrice ?? 0));
+      setMessages(project?.conversation?.messages ?? []);
+    } catch (err: any) {
+      setSelectedProjectId(null);
+      toast.error(err?.response?.data?.message || 'Failed to load project details');
+    } finally {
+      setLoadingDetails(false);
     }
+  };
+
+  const closeProjectDrawer = () => {
+    setSelectedProjectId(null);
+    setActiveProject(null);
+    setMessages([]);
   };
 
   // Poll chat when chat tab is active
@@ -92,20 +111,25 @@ export default function AdminClientProjects() {
 
     const interval = setInterval(async () => {
       try {
-        const lastMsg = messages[messages.length - 1];
+        const currentMessages = messagesRef.current;
+        const lastMsg = currentMessages[currentMessages.length - 1];
         const res = await chatApi.getMessages(selectedProjectId, lastMsg?.createdAt);
-        if (res.data?.length > 0) {
+        const incoming: ChatMessage[] = Array.isArray(res.data) ? res.data : (res.data?.data ?? []);
+
+        if (incoming.length > 0) {
           setMessages((prev) => {
             const existingIds = new Set(prev.map((m) => m.id));
-            const newOnes = res.data.filter((m: ChatMessage) => !existingIds.has(m.id));
+            const newOnes = incoming.filter((m) => !existingIds.has(m.id));
             return newOnes.length > 0 ? [...prev, ...newOnes] : prev;
           });
         }
-      } catch {}
+      } catch {
+        // Ignore transient polling errors
+      }
     }, 4000);
 
     return () => clearInterval(interval);
-  }, [selectedProjectId, drawerTab, messages]);
+  }, [selectedProjectId, drawerTab]);
 
   useEffect(() => {
     if (drawerTab === 'chat') {
@@ -120,10 +144,21 @@ export default function AdminClientProjects() {
       toast.success(`Project status updated to ${newStatus}`);
       fetchProjects();
       if (activeProject?.id === projectId) {
-        setActiveProject({ ...activeProject, status: newStatus as any });
+        setActiveProject({ ...activeProject, status: newStatus as ClientProject['status'] });
       }
     } catch {
       toast.error('Failed to update status');
+    }
+  };
+
+  // Save Financial Field on Blur
+  const handleFinancialBlur = async (field: 'agreedPrice' | 'paidAmount', value: number) => {
+    if (!activeProject) return;
+    try {
+      await clientProjectsApi.updateAdmin(activeProject.id, { [field]: value });
+      fetchProjects();
+    } catch {
+      toast.error('Failed to save financial update');
     }
   };
 
@@ -141,7 +176,8 @@ export default function AdminClientProjects() {
         message: content,
         messageType: 'TEXT',
       });
-      setMessages((prev) => [...prev, res.data]);
+      const createdMsg: ChatMessage = res.data?.data ?? res.data;
+      setMessages((prev) => [...prev, createdMsg]);
     } catch {
       toast.error('Failed to send message');
       setChatInput(content);
@@ -161,13 +197,14 @@ export default function AdminClientProjects() {
         description: newMilestoneDesc.trim() || undefined,
         order: (activeProject?.milestones?.length || 0) + 1,
       });
+      const createdMilestone: ProjectMilestone = res.data?.data ?? res.data;
       toast.success('Milestone added');
       setNewMilestoneTitle('');
       setNewMilestoneDesc('');
       if (activeProject) {
         setActiveProject({
           ...activeProject,
-          milestones: [...(activeProject.milestones || []), res.data],
+          milestones: [...(activeProject.milestones || []), createdMilestone],
         });
       }
       fetchProjects();
@@ -182,16 +219,38 @@ export default function AdminClientProjects() {
     try {
       await clientProjectsApi.updateMilestone(milestone.id, { status: nextStatus });
       toast.success(`Milestone marked ${nextStatus}`);
-      if (activeProject && activeProject.milestones) {
+      if (activeProject?.milestones) {
         setActiveProject({
           ...activeProject,
           milestones: activeProject.milestones.map((m) =>
-            m.id === milestone.id ? { ...m, status: nextStatus as any } : m
+            m.id === milestone.id
+              ? { ...m, status: nextStatus as ProjectMilestone['status'] }
+              : m
           ),
         });
       }
+      fetchProjects();
     } catch {
       toast.error('Failed to update milestone');
+    }
+  };
+
+  // Delete milestone
+  const handleDeleteMilestone = async (milestoneId: string) => {
+    try {
+      await clientProjectsApi.deleteMilestone(milestoneId);
+      setActiveProject((prev) =>
+        prev
+          ? {
+              ...prev,
+              milestones: prev.milestones?.filter((m) => m.id !== milestoneId),
+            }
+          : prev
+      );
+      toast.success('Milestone removed');
+      fetchProjects();
+    } catch {
+      toast.error('Failed to remove milestone');
     }
   };
 
@@ -206,7 +265,7 @@ export default function AdminClientProjects() {
     setSubmittingDelivery(true);
     try {
       await deliveriesApi.initiateDelivery(selectedProjectId, {
-        title: deliveryTitle || undefined,
+        title: deliveryTitle.trim() || undefined,
         message: deliveryMessage.trim(),
         liveUrl: deliveryLiveUrl.trim() || undefined,
         repoUrl: deliveryRepoUrl.trim() || undefined,
@@ -217,12 +276,12 @@ export default function AdminClientProjects() {
       setDeliveryMessage('');
       setDeliveryLiveUrl('');
       setDeliveryRepoUrl('');
-      // Refresh active project
+
       const updated = await clientProjectsApi.getAdminOne(selectedProjectId);
-      setActiveProject(updated.data);
+      setActiveProject(updated.data?.data ?? updated.data);
       fetchProjects();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to initiate delivery');
+      toast.error(err?.response?.data?.message || 'Failed to initiate delivery');
     } finally {
       setSubmittingDelivery(false);
     }
@@ -242,6 +301,7 @@ export default function AdminClientProjects() {
         </div>
 
         <button
+          type="button"
           onClick={fetchProjects}
           className="btn-secondary py-2 px-3 text-xs flex items-center gap-1.5 self-start sm:self-auto"
         >
@@ -253,7 +313,10 @@ export default function AdminClientProjects() {
       {/* Filters Bar */}
       <div className="glass-light p-4 rounded-2xl border border-[var(--border)] flex flex-wrap items-center justify-between gap-4">
         <div className="relative flex-1 min-w-[220px]">
-          <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" size={15} />
+          <FiSearch
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+            size={15}
+          />
           <input
             type="text"
             placeholder="Search projects or clients..."
@@ -310,7 +373,8 @@ export default function AdminClientProjects() {
                 </tr>
               ) : (
                 projects.map((p) => {
-                  const completedM = p.milestones?.filter((m) => m.status === 'COMPLETED').length || 0;
+                  const completedM =
+                    p.milestones?.filter((m) => m.status === 'COMPLETED').length || 0;
                   const totalM = p.milestones?.length || 0;
 
                   return (
@@ -320,7 +384,8 @@ export default function AdminClientProjects() {
                           {p.title}
                         </div>
                         <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                          Ref #{p.id.slice(-6).toUpperCase()} &bull; {new Date(p.createdAt).toLocaleDateString()}
+                          Ref #{p.id.slice(-6).toUpperCase()} &bull;{' '}
+                          {new Date(p.createdAt).toLocaleDateString()}
                         </span>
                       </td>
 
@@ -354,10 +419,10 @@ export default function AdminClientProjects() {
 
                       <td className="p-4 font-mono">
                         <div className="font-bold text-emerald-400">
-                          Paid: {p.currency} {p.paidAmount.toFixed(2)}
+                          Paid: {p.currency} {Number(p.paidAmount || 0).toFixed(2)}
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)]">
-                          Total: {p.currency} {p.agreedPrice.toFixed(2)}
+                          Total: {p.currency} {Number(p.agreedPrice || 0).toFixed(2)}
                         </div>
                       </td>
 
@@ -369,6 +434,7 @@ export default function AdminClientProjects() {
 
                       <td className="p-4 text-right">
                         <button
+                          type="button"
                           onClick={() => openProjectDrawer(p.id)}
                           className="btn-primary py-1.5 px-3 text-xs"
                         >
@@ -388,13 +454,13 @@ export default function AdminClientProjects() {
           PROJECT MANAGEMENT DRAWER / MODAL
       ───────────────────────────────────────────────────────────── */}
       <AnimatePresence>
-        {selectedProjectId && activeProject && (
+        {selectedProjectId && (
           <div className="fixed inset-0 z-50 flex items-center justify-end">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setSelectedProjectId(null)}
+              onClick={closeProjectDrawer}
               className="fixed inset-0 bg-black/70 backdrop-blur-sm"
             />
 
@@ -410,18 +476,21 @@ export default function AdminClientProjects() {
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-xs font-mono font-bold text-brand-400 bg-brand-500/10 px-2 py-0.5 rounded">
-                      Ref #{activeProject.id.slice(-6).toUpperCase()}
+                      Ref #{selectedProjectId.slice(-6).toUpperCase()}
                     </span>
-                    <span className="text-xs text-[var(--text-muted)]">
-                      Client: <strong>{activeProject.customer?.name}</strong>
-                    </span>
+                    {activeProject?.customer?.name && (
+                      <span className="text-xs text-[var(--text-muted)]">
+                        Client: <strong>{activeProject.customer.name}</strong>
+                      </span>
+                    )}
                   </div>
                   <h3 className="font-display font-bold text-lg text-[var(--text-primary)]">
-                    {activeProject.title}
+                    {activeProject?.title || 'Loading Project...'}
                   </h3>
                 </div>
                 <button
-                  onClick={() => setSelectedProjectId(null)}
+                  type="button"
+                  onClick={closeProjectDrawer}
                   className="p-2 text-[var(--text-muted)] hover:text-white rounded-lg hover:bg-white/10"
                 >
                   <FiX size={20} />
@@ -431,6 +500,7 @@ export default function AdminClientProjects() {
               {/* Drawer Tabs */}
               <div className="flex items-center border-b border-[var(--border)] px-6 bg-white/5 text-xs font-semibold overflow-x-auto">
                 <button
+                  type="button"
                   onClick={() => setDrawerTab('details')}
                   className={`py-3 px-3 border-b-2 transition-colors ${
                     drawerTab === 'details'
@@ -441,6 +511,7 @@ export default function AdminClientProjects() {
                   Details & Accounts
                 </button>
                 <button
+                  type="button"
                   onClick={() => setDrawerTab('milestones')}
                   className={`py-3 px-3 border-b-2 transition-colors ${
                     drawerTab === 'milestones'
@@ -448,9 +519,10 @@ export default function AdminClientProjects() {
                       : 'border-transparent text-[var(--text-muted)] hover:text-white'
                   }`}
                 >
-                  Milestones ({activeProject.milestones?.length || 0})
+                  Milestones ({activeProject?.milestones?.length || 0})
                 </button>
                 <button
+                  type="button"
                   onClick={() => setDrawerTab('chat')}
                   className={`py-3 px-3 border-b-2 transition-colors flex items-center gap-1.5 ${
                     drawerTab === 'chat'
@@ -460,12 +532,13 @@ export default function AdminClientProjects() {
                 >
                   <span>Client Chat</span>
                   {messages.length > 0 && (
-                    <span className="bg-brand-500 text-white text-[10px] px-1.5 py-0.2 rounded-full font-mono">
+                    <span className="bg-brand-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-mono">
                       {messages.length}
                     </span>
                   )}
                 </button>
                 <button
+                  type="button"
                   onClick={() => setDrawerTab('delivery')}
                   className={`py-3 px-3 border-b-2 transition-colors ${
                     drawerTab === 'delivery'
@@ -479,300 +552,373 @@ export default function AdminClientProjects() {
 
               {/* Drawer Body */}
               <div className="flex-1 p-6 overflow-y-auto space-y-6 text-xs">
-                {/* 1. DETAILS */}
-                {drawerTab === 'details' && (
-                  <div className="space-y-5">
-                    {/* Financial setup */}
-                    <div className="glass-light p-4 rounded-xl border border-[var(--border)]">
-                      <h4 className="font-bold text-sm text-[var(--text-primary)] mb-3">
-                        Financial Statement
-                      </h4>
-                      <div className="grid grid-cols-2 gap-4 text-xs">
-                        <div>
-                          <label className="text-[var(--text-muted)] block mb-1">Agreed Price ({activeProject.currency})</label>
-                          <input
-                            type="number"
-                            value={activeProject.agreedPrice}
-                            onChange={(e) =>
-                              setActiveProject({ ...activeProject, agreedPrice: parseFloat(e.target.value) || 0 })
-                            }
-                            onBlur={() =>
-                              clientProjectsApi.updateAdmin(activeProject.id, { agreedPrice: activeProject.agreedPrice })
-                            }
-                            className="input-field w-full text-xs"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[var(--text-muted)] block mb-1">Paid Amount ({activeProject.currency})</label>
-                          <input
-                            type="number"
-                            value={activeProject.paidAmount}
-                            onChange={(e) =>
-                              setActiveProject({ ...activeProject, paidAmount: parseFloat(e.target.value) || 0 })
-                            }
-                            onBlur={() =>
-                              clientProjectsApi.updateAdmin(activeProject.id, { paidAmount: activeProject.paidAmount })
-                            }
-                            className="input-field w-full text-xs"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Brief & Requirements */}
-                    <div className="glass-light p-4 rounded-xl border border-[var(--border)]">
-                      <h4 className="font-bold text-sm text-[var(--text-primary)] mb-2">
-                        Requirements Brief
-                      </h4>
-                      <p className="text-[var(--text-secondary)] leading-relaxed whitespace-pre-wrap">
-                        {activeProject.serviceRequest?.description || activeProject.description || 'No description provided.'}
-                      </p>
-                    </div>
-
-                    {/* Client Information */}
-                    <div className="glass-light p-4 rounded-xl border border-[var(--border)]">
-                      <h4 className="font-bold text-sm text-[var(--text-primary)] mb-2">
-                        Client Profile
-                      </h4>
-                      <div className="space-y-1 text-xs text-[var(--text-secondary)]">
-                        <p><strong>Name:</strong> {activeProject.customer?.name}</p>
-                        <p><strong>Email:</strong> {activeProject.customer?.email}</p>
-                        <p><strong>Phone:</strong> {activeProject.customer?.phone || 'Not provided'}</p>
-                        <p><strong>Company:</strong> {activeProject.customer?.company || 'Not provided'}</p>
-                      </div>
-                    </div>
+                {loadingDetails || !activeProject ? (
+                  <div className="py-12 text-center text-[var(--text-muted)]">
+                    Loading workspace details...
                   </div>
-                )}
-
-                {/* 2. MILESTONES */}
-                {drawerTab === 'milestones' && (
-                  <div className="space-y-6">
-                    {/* Add Milestone Form */}
-                    <form onSubmit={handleAddMilestone} className="glass-light p-4 rounded-xl border border-[var(--border)] space-y-3">
-                      <h4 className="font-bold text-sm text-[var(--text-primary)]">Add Project Milestone</h4>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Milestone title (e.g. Database Architecture Setup)"
-                        value={newMilestoneTitle}
-                        onChange={(e) => setNewMilestoneTitle(e.target.value)}
-                        className="input-field w-full text-xs"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Short description or deliverables (Optional)"
-                        value={newMilestoneDesc}
-                        onChange={(e) => setNewMilestoneDesc(e.target.value)}
-                        className="input-field w-full text-xs"
-                      />
-                      <button type="submit" className="btn-primary py-1.5 px-3 text-xs flex items-center gap-1.5">
-                        <FiPlus size={14} />
-                        <span>Add Milestone</span>
-                      </button>
-                    </form>
-
-                    {/* Milestones list */}
-                    <div className="space-y-2">
-                      {activeProject.milestones?.map((m) => (
-                        <div
-                          key={m.id}
-                          className="glass-light p-3.5 rounded-xl border border-[var(--border)] flex items-center justify-between gap-3"
-                        >
-                          <div className="flex items-center gap-3">
-                            <button
-                              onClick={() => handleToggleMilestone(m)}
-                              className={`w-6 h-6 rounded-full flex items-center justify-center border ${
-                                m.status === 'COMPLETED'
-                                  ? 'bg-emerald-500 border-emerald-500 text-white'
-                                  : 'border-[var(--border)] text-transparent hover:border-brand-500'
-                              }`}
-                            >
-                              <FiCheck size={12} />
-                            </button>
+                ) : (
+                  <>
+                    {/* 1. DETAILS */}
+                    {drawerTab === 'details' && (
+                      <div className="space-y-5">
+                        {/* Financial setup */}
+                        <div className="glass-light p-4 rounded-xl border border-[var(--border)]">
+                          <h4 className="font-bold text-sm text-[var(--text-primary)] mb-3">
+                            Financial Statement
+                          </h4>
+                          <div className="grid grid-cols-2 gap-4 text-xs">
                             <div>
-                              <div className={`font-semibold ${m.status === 'COMPLETED' ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}>
-                                {m.title}
-                              </div>
-                              {m.description && (
-                                <div className="text-[11px] text-[var(--text-muted)]">
-                                  {m.description}
-                                </div>
-                              )}
+                              <label className="text-[var(--text-muted)] block mb-1">
+                                Agreed Price ({activeProject.currency})
+                              </label>
+                              <input
+                                type="number"
+                                value={activeProject.agreedPrice}
+                                onChange={(e) =>
+                                  setActiveProject({
+                                    ...activeProject,
+                                    agreedPrice: parseFloat(e.target.value) || 0,
+                                  })
+                                }
+                                onBlur={(e) =>
+                                  handleFinancialBlur(
+                                    'agreedPrice',
+                                    parseFloat(e.target.value) || 0
+                                  )
+                                }
+                                className="input-field w-full text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[var(--text-muted)] block mb-1">
+                                Paid Amount ({activeProject.currency})
+                              </label>
+                              <input
+                                type="number"
+                                value={activeProject.paidAmount}
+                                onChange={(e) =>
+                                  setActiveProject({
+                                    ...activeProject,
+                                    paidAmount: parseFloat(e.target.value) || 0,
+                                  })
+                                }
+                                onBlur={(e) =>
+                                  handleFinancialBlur(
+                                    'paidAmount',
+                                    parseFloat(e.target.value) || 0
+                                  )
+                                }
+                                className="input-field w-full text-xs"
+                              />
                             </div>
                           </div>
-
-                          <button
-                            onClick={async () => {
-                              await clientProjectsApi.deleteMilestone(m.id);
-                              setActiveProject({
-                                ...activeProject,
-                                milestones: activeProject.milestones?.filter((x) => x.id !== m.id),
-                              });
-                              toast.success('Milestone removed');
-                            }}
-                            className="text-accent-rose hover:text-rose-400 p-1"
-                          >
-                            <FiTrash2 size={14} />
-                          </button>
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
 
-                {/* 3. CHAT */}
-                {drawerTab === 'chat' && (
-                  <div className="flex flex-col h-[500px] border border-[var(--border)] rounded-2xl overflow-hidden glass-light">
-                    <div className="flex-1 p-4 overflow-y-auto space-y-3">
-                      {messages.map((msg) => {
-                        const isMe = msg.senderType === 'ADMIN';
-                        const isSystem = msg.senderType === 'SYSTEM';
+                        {/* Brief & Requirements */}
+                        <div className="glass-light p-4 rounded-xl border border-[var(--border)]">
+                          <h4 className="font-bold text-sm text-[var(--text-primary)] mb-2">
+                            Requirements Brief
+                          </h4>
+                          <p className="text-[var(--text-secondary)] leading-relaxed whitespace-pre-wrap">
+                            {activeProject.serviceRequest?.description ||
+                              activeProject.description ||
+                              'No description provided.'}
+                          </p>
+                        </div>
 
-                        if (isSystem) {
-                          return (
-                            <div key={msg.id} className="text-center my-2">
-                              <span className="text-[10px] text-[var(--text-muted)] bg-white/5 px-2.5 py-0.5 rounded-full font-mono">
-                                {msg.message}
-                              </span>
-                            </div>
-                          );
-                        }
-
-                        return (
-                          <div key={msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
-                            <span className="text-[10px] text-[var(--text-muted)] px-1 mb-0.5">
-                              {msg.senderName} &bull; {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                            <div
-                              className={`max-w-md p-3 rounded-xl text-xs ${
-                                isMe
-                                  ? 'bg-brand-500 text-white rounded-br-none shadow-brand'
-                                  : 'bg-white/10 text-[var(--text-primary)] rounded-bl-none border border-white/10'
-                              }`}
-                            >
-                              {msg.fileUrl && (
-                                <a
-                                  href={msg.fileUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-brand-300 hover:underline block mb-1 font-semibold"
-                                >
-                                  📎 {msg.fileName || 'View attachment'}
-                                </a>
-                              )}
-                              <p className="whitespace-pre-wrap">{msg.message}</p>
-                            </div>
+                        {/* Client Information */}
+                        <div className="glass-light p-4 rounded-xl border border-[var(--border)]">
+                          <h4 className="font-bold text-sm text-[var(--text-primary)] mb-2">
+                            Client Profile
+                          </h4>
+                          <div className="space-y-1 text-xs text-[var(--text-secondary)]">
+                            <p>
+                              <strong>Name:</strong> {activeProject.customer?.name}
+                            </p>
+                            <p>
+                              <strong>Email:</strong> {activeProject.customer?.email}
+                            </p>
+                            <p>
+                              <strong>Phone:</strong> {activeProject.customer?.phone || 'Not provided'}
+                            </p>
+                            <p>
+                              <strong>Company:</strong>{' '}
+                              {activeProject.customer?.company || 'Not provided'}
+                            </p>
                           </div>
-                        );
-                      })}
-                      <div ref={chatBottomRef} />
-                    </div>
+                        </div>
+                      </div>
+                    )}
 
-                    <form onSubmit={handleSendMessage} className="p-3 border-t border-[var(--border)] bg-white/5 flex items-center gap-2">
-                      <input
-                        type="text"
-                        placeholder="Reply to client as Hazem Gamal..."
-                        value={chatInput}
-                        onChange={(e) => setChatInput(e.target.value)}
-                        className="input-field flex-1 text-xs py-2"
-                      />
-                      <button
-                        type="submit"
-                        disabled={sendingMsg || !chatInput.trim()}
-                        className="btn-primary py-2 px-3 text-xs flex items-center gap-1"
+                    {/* 2. MILESTONES */}
+                    {drawerTab === 'milestones' && (
+                      <div className="space-y-6">
+                        <form
+                          onSubmit={handleAddMilestone}
+                          className="glass-light p-4 rounded-xl border border-[var(--border)] space-y-3"
+                        >
+                          <h4 className="font-bold text-sm text-[var(--text-primary)]">
+                            Add Project Milestone
+                          </h4>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Milestone title (e.g. Database Architecture Setup)"
+                            value={newMilestoneTitle}
+                            onChange={(e) => setNewMilestoneTitle(e.target.value)}
+                            className="input-field w-full text-xs"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Short description or deliverables (Optional)"
+                            value={newMilestoneDesc}
+                            onChange={(e) => setNewMilestoneDesc(e.target.value)}
+                            className="input-field w-full text-xs"
+                          />
+                          <button
+                            type="submit"
+                            className="btn-primary py-1.5 px-3 text-xs flex items-center gap-1.5"
+                          >
+                            <FiPlus size={14} />
+                            <span>Add Milestone</span>
+                          </button>
+                        </form>
+
+                        <div className="space-y-2">
+                          {activeProject.milestones?.map((m) => (
+                            <div
+                              key={m.id}
+                              className="glass-light p-3.5 rounded-xl border border-[var(--border)] flex items-center justify-between gap-3"
+                            >
+                              <div className="flex items-center gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleMilestone(m)}
+                                  className={`w-6 h-6 rounded-full flex items-center justify-center border ${
+                                    m.status === 'COMPLETED'
+                                      ? 'bg-emerald-500 border-emerald-500 text-white'
+                                      : 'border-[var(--border)] text-transparent hover:border-brand-500'
+                                  }`}
+                                >
+                                  <FiCheck size={12} />
+                                </button>
+                                <div>
+                                  <div
+                                    className={`font-semibold ${
+                                      m.status === 'COMPLETED'
+                                        ? 'line-through text-[var(--text-muted)]'
+                                        : 'text-[var(--text-primary)]'
+                                    }`}
+                                  >
+                                    {m.title}
+                                  </div>
+                                  {m.description && (
+                                    <div className="text-[11px] text-[var(--text-muted)]">
+                                      {m.description}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteMilestone(m.id)}
+                                className="text-accent-rose hover:text-rose-400 p-1"
+                              >
+                                <FiTrash2 size={14} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 3. CHAT */}
+                    {drawerTab === 'chat' && (
+                      <div className="flex flex-col h-[500px] border border-[var(--border)] rounded-2xl overflow-hidden glass-light">
+                        <div className="flex-1 p-4 overflow-y-auto space-y-3">
+                          {messages.map((msg) => {
+                            const isMe = msg.senderType === 'ADMIN';
+                            const isSystem = msg.senderType === 'SYSTEM';
+
+                            if (isSystem) {
+                              return (
+                                <div key={msg.id} className="text-center my-2">
+                                  <span className="text-[10px] text-[var(--text-muted)] bg-white/5 px-2.5 py-0.5 rounded-full font-mono">
+                                    {msg.message}
+                                  </span>
+                                </div>
+                              );
+                            }
+
+                            return (
+                              <div
+                                key={msg.id}
+                                className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
+                              >
+                                <span className="text-[10px] text-[var(--text-muted)] px-1 mb-0.5">
+                                  {msg.senderName} &bull;{' '}
+                                  {new Date(msg.createdAt).toLocaleTimeString([], {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
+                                </span>
+                                <div
+                                  className={`max-w-md p-3 rounded-xl text-xs ${
+                                    isMe
+                                      ? 'bg-brand-500 text-white rounded-br-none shadow-brand'
+                                      : 'bg-white/10 text-[var(--text-primary)] rounded-bl-none border border-white/10'
+                                  }`}
+                                >
+                                  {msg.fileUrl && (
+                                    <a
+                                      href={msg.fileUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="text-brand-300 hover:underline block mb-1 font-semibold"
+                                    >
+                                      📎 {msg.fileName || 'View attachment'}
+                                    </a>
+                                  )}
+                                  <p className="whitespace-pre-wrap">{msg.message}</p>
+                                </div>
+                              </div>
+                            );
+                          })}
+                          <div ref={chatBottomRef} />
+                        </div>
+
+                        <form
+                          onSubmit={handleSendMessage}
+                          className="p-3 border-t border-[var(--border)] bg-white/5 flex items-center gap-2"
+                        >
+                          <input
+                            type="text"
+                            placeholder="Reply to client as Hazem Gamal..."
+                            value={chatInput}
+                            onChange={(e) => setChatInput(e.target.value)}
+                            className="input-field flex-1 text-xs py-2"
+                          />
+                          <button
+                            type="submit"
+                            disabled={sendingMsg || !chatInput.trim()}
+                            className="btn-primary py-2 px-3 text-xs flex items-center gap-1"
+                          >
+                            <FiSend size={13} />
+                            <span>Send</span>
+                          </button>
+                        </form>
+                      </div>
+                    )}
+
+                    {/* 4. INITIATE DELIVERY */}
+                    {drawerTab === 'delivery' && (
+                      <form
+                        onSubmit={handleInitiateDelivery}
+                        className="glass-light p-5 rounded-2xl border border-[var(--border)] space-y-4"
                       >
-                        <FiSend size={13} />
-                        <span>Send</span>
-                      </button>
-                    </form>
-                  </div>
-                )}
+                        <div>
+                          <h4 className="font-bold text-sm text-[var(--text-primary)]">
+                            Initiate Official Project Delivery
+                          </h4>
+                          <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                            This calculates the settlement balance, updates the project status, sends
+                            an acceptance email to the client, and opens review tools.
+                          </p>
+                        </div>
 
-                {/* 4. INITIATE DELIVERY */}
-                {drawerTab === 'delivery' && (
-                  <form onSubmit={handleInitiateDelivery} className="glass-light p-5 rounded-2xl border border-[var(--border)] space-y-4">
-                    <div>
-                      <h4 className="font-bold text-sm text-[var(--text-primary)]">
-                        Initiate Official Project Delivery
-                      </h4>
-                      <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                        This calculates the settlement balance, updates the project status, sends an acceptance email to the client, and opens review tools.
-                      </p>
-                    </div>
+                        <div>
+                          <label className="block text-[var(--text-muted)] mb-1">
+                            Delivery Title
+                          </label>
+                          <input
+                            type="text"
+                            value={deliveryTitle}
+                            onChange={(e) => setDeliveryTitle(e.target.value)}
+                            className="input-field w-full text-xs"
+                          />
+                        </div>
 
-                    <div>
-                      <label className="block text-[var(--text-muted)] mb-1">Delivery Title</label>
-                      <input
-                        type="text"
-                        value={deliveryTitle}
-                        onChange={(e) => setDeliveryTitle(e.target.value)}
-                        className="input-field w-full text-xs"
-                      />
-                    </div>
+                        <div>
+                          <label className="block text-[var(--text-muted)] mb-1">
+                            Final Agreed Total ({activeProject.currency}) *
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            required
+                            value={deliveryFinalPrice}
+                            onChange={(e) =>
+                              setDeliveryFinalPrice(parseFloat(e.target.value) || 0)
+                            }
+                            className="input-field w-full text-xs"
+                          />
+                          <span className="text-[11px] text-amber-400 mt-1 block">
+                            Client Paid: {activeProject.currency}{' '}
+                            {Number(activeProject.paidAmount || 0).toFixed(2)} | Remaining Balance:{' '}
+                            {activeProject.currency}{' '}
+                            {Math.max(
+                              0,
+                              Number(deliveryFinalPrice) - Number(activeProject.paidAmount || 0)
+                            ).toFixed(2)}
+                          </span>
+                        </div>
 
-                    <div>
-                      <label className="block text-[var(--text-muted)] mb-1">Final Agreed Total ({activeProject.currency}) *</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        required
-                        value={deliveryFinalPrice}
-                        onChange={(e) => setDeliveryFinalPrice(parseFloat(e.target.value) || 0)}
-                        className="input-field w-full text-xs"
-                      />
-                      <span className="text-[11px] text-amber-400 mt-1 block">
-                        Client Paid: {activeProject.currency} {activeProject.paidAmount.toFixed(2)} | Remaining Balance:{' '}
-                        {activeProject.currency} {Math.max(0, deliveryFinalPrice - activeProject.paidAmount).toFixed(2)}
-                      </span>
-                    </div>
+                        <div>
+                          <label className="block text-[var(--text-muted)] mb-1">
+                            Live Demo / Production URL (Optional)
+                          </label>
+                          <input
+                            type="url"
+                            placeholder="https://client-production-app.vercel.app"
+                            value={deliveryLiveUrl}
+                            onChange={(e) => setDeliveryLiveUrl(e.target.value)}
+                            className="input-field w-full text-xs"
+                          />
+                        </div>
 
-                    <div>
-                      <label className="block text-[var(--text-muted)] mb-1">Live Demo / Production URL (Optional)</label>
-                      <input
-                        type="url"
-                        placeholder="https://client-production-app.vercel.app"
-                        value={deliveryLiveUrl}
-                        onChange={(e) => setDeliveryLiveUrl(e.target.value)}
-                        className="input-field w-full text-xs"
-                      />
-                    </div>
+                        <div>
+                          <label className="block text-[var(--text-muted)] mb-1">
+                            GitHub / Code Repository URL (Optional)
+                          </label>
+                          <input
+                            type="url"
+                            placeholder="https://github.com/client-org/repo"
+                            value={deliveryRepoUrl}
+                            onChange={(e) => setDeliveryRepoUrl(e.target.value)}
+                            className="input-field w-full text-xs"
+                          />
+                        </div>
 
-                    <div>
-                      <label className="block text-[var(--text-muted)] mb-1">GitHub / Code Repository URL (Optional)</label>
-                      <input
-                        type="url"
-                        placeholder="https://github.com/client-org/repo"
-                        value={deliveryRepoUrl}
-                        onChange={(e) => setDeliveryRepoUrl(e.target.value)}
-                        className="input-field w-full text-xs"
-                      />
-                    </div>
+                        <div>
+                          <label className="block text-[var(--text-muted)] mb-1">
+                            Delivery Notes, Release Summary & Instructions *
+                          </label>
+                          <textarea
+                            rows={4}
+                            required
+                            placeholder="Summarize the completed deliverables, credentials, or instructions for the client..."
+                            value={deliveryMessage}
+                            onChange={(e) => setDeliveryMessage(e.target.value)}
+                            className="input-field w-full text-xs resize-none"
+                          />
+                        </div>
 
-                    <div>
-                      <label className="block text-[var(--text-muted)] mb-1">Delivery Notes, Release Summary & Instructions *</label>
-                      <textarea
-                        rows={4}
-                        required
-                        placeholder="Summarize the completed deliverables, credentials, or instructions for the client..."
-                        value={deliveryMessage}
-                        onChange={(e) => setDeliveryMessage(e.target.value)}
-                        className="input-field w-full text-xs resize-none"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={submittingDelivery}
-                      className="btn-primary w-full py-2.5 flex items-center justify-center gap-2 shadow-brand"
-                    >
-                      {submittingDelivery ? (
-                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      ) : (
-                        <FiPackage size={15} />
-                      )}
-                      <span>Dispatch Official Delivery & Notify Client</span>
-                    </button>
-                  </form>
+                        <button
+                          type="submit"
+                          disabled={submittingDelivery}
+                          className="btn-primary w-full py-2.5 flex items-center justify-center gap-2 shadow-brand"
+                        >
+                          {submittingDelivery ? (
+                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          ) : (
+                            <FiPackage size={15} />
+                          )}
+                          <span>Dispatch Official Delivery & Notify Client</span>
+                        </button>
+                      </form>
+                    )}
+                  </>
                 )}
               </div>
             </motion.div>
